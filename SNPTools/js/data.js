@@ -1373,6 +1373,78 @@ function scoreColorValue(key, v){
   return v;
 }
 
+/* The damage-score colour scale every tool shares (SNPVersity, SNPImpact, SNPFold, SNPFunction,
+   PanEffect): ColorBrewer RdYlBu (11 classes), dark red (damaging) through pale yellow to dark blue
+   (tolerated), blended smoothly between its colours. It replaces a red-to-green ramp whose two
+   ends look alike to readers with red-green colour blindness; this one runs dark-to-light-to-dark
+   and red-to-blue with no green anywhere, so both ends, and the bands between, stay apart for every
+   common colour-vision type. (PanEffect's classic palette, its 'Classic' scheme, passes through light
+   green for scores near 0, so a red-to-green look came back; RdYlBu has none.)
+   SCORE_RAMP runs damaging -> tolerated: t = 0 is the most damaging end, t = 1 the most tolerated;
+   the pale-yellow centre falls at -3 on the default -12..6 range. */
+var SCORE_RAMP = ['#a50026','#d73027','#f46d43','#fdae61','#fee090','#ffffbf',
+                  '#e0f3f8','#abd9e9','#74add1','#4575b4','#313695'];
+var SCORE_RAMP_RGB = SCORE_RAMP.map(function(h){
+  return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+});
+var SCORE_LO = -12, SCORE_HI = 6;   // the language-model score range the scale spans (one-pass PlantCAD2 via scoreColorValue)
+function scoreRampRGB(t){
+  t = (t > 0) ? (t < 1 ? t : 1) : 0;
+  var n = SCORE_RAMP_RGB.length - 1, x = t * n, i = Math.min(n - 1, Math.floor(x)), f = x - i;
+  var a = SCORE_RAMP_RGB[i], b = SCORE_RAMP_RGB[i + 1];
+  return [0,1,2].map(function(k){ return Math.round(a[k] + (b[k] - a[k]) * f); });
+}
+function scoreRampColor(t){ return 'rgb(' + scoreRampRGB(t).join(',') + ')'; }
+function scoreRampHex(t){
+  return '#' + scoreRampRGB(t).map(function(c){ return ('0' + c.toString(16)).slice(-2); }).join('');
+}
+/* Language-model scores from -1 to +1 (the colour value, after scoreColorValue) are near neutral and
+   drawn light grey instead of on the ramp. The grey's lightness sits between its neighbours on the ramp
+   (-1 very pale blue, +1 light blue), so the band reads as part of the continuous scale. Only on the
+   default language-model range: a caller that passes its own lo/hi (SNPFold's composite z) keeps the
+   plain ramp. SCORE_NEUTRAL_BAND is the band's half-width: 1 draws -1..+1 grey, 0 turns the band off.
+   For comparing the two, the page address can override it before the #: index.html?greyband=0#...
+   shows the plain ramp, ?greyband=1 (or no parameter) the band. */
+var SCORE_NEUTRAL = '#d5d8dc', SCORE_NEUTRAL_RGB = [213,216,220], SCORE_NEUTRAL_BAND = 1;
+try {
+  var _greyband = new URLSearchParams(window.location.search).get('greyband');
+  if (_greyband !== null && isFinite(_greyband) && +_greyband >= 0) SCORE_NEUTRAL_BAND = +_greyband;
+} catch (e) { /* no window (Node checks): keep the default */ }
+/* a score on [lo, hi] (default the language-model range) -> its colour as [r,g,b]; null for a missing score */
+function scoreFillRGB(v, lo, hi){
+  if (v == null || v === '' || !isFinite(v)) return null;
+  if (SCORE_NEUTRAL_BAND > 0 && lo == null && hi == null && Math.abs(+v) <= SCORE_NEUTRAL_BAND) return SCORE_NEUTRAL_RGB.slice();
+  lo = (lo == null) ? SCORE_LO : lo; hi = (hi == null) ? SCORE_HI : hi;
+  return scoreRampRGB((+v - lo) / (hi - lo));
+}
+/* the same as a CSS colour string */
+function scoreFill(v, lo, hi){
+  var rgb = scoreFillRGB(v, lo, hi);
+  return rgb ? 'rgb(' + rgb.join(',') + ')' : null;
+}
+/* the language-model scale as a CSS gradient over SCORE_LO..SCORE_HI, damaging on the left (reverse:
+   tolerated on the left), with the -1..+1 grey band drawn in place with hard edges, as the cells show it */
+function scoreRampGradient(deg, reverse){
+  var span = SCORE_HI - SCORE_LO, n = SCORE_RAMP.length - 1;
+  var a = (-SCORE_NEUTRAL_BAND - SCORE_LO) / span, b = (SCORE_NEUTRAL_BAND - SCORE_LO) / span;
+  var stops = [];                                   // [position 0..1, colour], damaging -> tolerated
+  if (SCORE_NEUTRAL_BAND > 0){
+    SCORE_RAMP.forEach(function(c, i){ if (i / n < a) stops.push([i / n, c]); });
+    stops.push([a, scoreRampHex(a)], [a, SCORE_NEUTRAL], [b, SCORE_NEUTRAL], [b, scoreRampHex(b)]);
+    SCORE_RAMP.forEach(function(c, i){ if (i / n > b) stops.push([i / n, c]); });
+  } else {
+    SCORE_RAMP.forEach(function(c, i){ stops.push([i / n, c]); });
+  }
+  if (reverse) stops = stops.map(function(s){ return [1 - s[0], s[1]]; }).reverse();
+  return 'linear-gradient(' + (deg == null ? 90 : deg) + 'deg,' +
+    stops.map(function(s){ return s[1] + ' ' + (100 * s[0]).toFixed(2) + '%'; }).join(',') + ')';
+}
+/* dark or white text for a scale colour: the 0.179 luminance cutoff gives equal WCAG contrast */
+function scoreInk(rgb){
+  var l = rgb.map(function(c){ c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  return (0.2126*l[0] + 0.7152*l[1] + 0.0722*l[2]) > 0.179 ? '#111827' : '#ffffff';
+}
+
 /* Global helpers: the SNPCurate mark of a curated allele (window.SNP_CURATE, js/snpcurate.data.js)
    as a small link that opens its record. Each mark has its own glyph, so color is not the only
    cue: gold star (published causal change, a site here), silver star (published variant, marker or lead SNP, a site here), white circle (published, not in this marker set). Older wording: gold (validated causal change, genotyped here), outline (published marker, associated

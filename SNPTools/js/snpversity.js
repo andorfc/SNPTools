@@ -895,12 +895,13 @@ function downloadVcfUrl(url){
 }
 /* download the VCF produced by the most recent query */
 function downloadVCF(){ downloadVcfUrl(S.results&&S.results.vcfUrl); }
-function gColor(s){
-  if(s===null||s===undefined) return '#e7ebf1';
-  const min=-15,max=10, c=Math.max(min,Math.min(s,max));
-  if(c<=1&&c>=-1) return '#aab4be';
-  const r=(c-min)/(max-min);
-  return `rgb(${Math.round(255*(1-r))},${Math.round(255*r)},0)`;
+/* a score cell's background and text colours, on the damage-score scale every tool shares
+   (scoreFillRGB, data.js): dark red (deleterious) through pale yellow to dark blue (tolerated),
+   light grey from -1 to +1 */
+function gStyle(s){
+  const rgb=scoreFillRGB(s);
+  if(!rgb) return 'background:#e7ebf1';
+  return `background:rgb(${rgb.join(',')});color:${scoreInk(rgb)}`;
 }
 
 /* Hard "you can't send this there" gate for the result toolbar — greys a
@@ -1117,7 +1118,7 @@ function renderTable(){
       <span class="li"><span class="sw" style="background:#f4a259"></span>Alternative homozygous allele (2)</span>
       <span class="li"><span class="sw" style="background:#eaeef4"></span>Missing (.)</span>
       <span style="margin-left:14px;font-weight:600;color:var(--ink)">LM score</span>
-      <span class="li"><span class="sw" style="width:54px;background:linear-gradient(90deg,rgb(255,0,0),#aab4be,rgb(0,255,0))"></span>deleterious → tolerated</span>
+      <span class="li"><span class="sw" style="width:54px;background:${scoreRampGradient(90)}"></span>${SCORE_NEUTRAL_BAND>0?'deleterious → neutral → tolerated':'deleterious → tolerated'}</span>
     </div>
     ${annotNoteHTML()}
     ${genesPanel()}
@@ -1234,7 +1235,7 @@ function rowHTML(r){
   const cur=Data.curatedAt ? Data.curatedAt(chr, r.pos, r.ref, r.alt) : null;   // SNPCurate
   const off=k=>F[k] && F[k].status!=='ok';           // column not available / pending for this set
   const blank=k=>`<td class="num annot-off" data-tt="${escAttr(F[k].note)}"></td>`;
-  const sc=(v,k)=>off(k)?blank(k):`<td class="score ${v===null?'na':''}" style="${v===null?'':'background:'+gColor(scoreColorValue(k,v))}">${v===null?'N/A':v}</td>`;
+  const sc=(v,k)=>off(k)?blank(k):`<td class="score ${v===null?'na':''}" style="${v===null?'':gStyle(scoreColorValue(k,v))}">${v===null?'N/A':v}</td>`;
   // one cell per annotation column, in the header's order (a hidden column has neither)
   const cell={
     gene:  ()=>`<td>${geneCell(r.gene)}${moreGenes(r)}</td>`,

@@ -24,16 +24,12 @@
   /* ---------- small helpers ---------- */
   function consPill(r){ return `<span class="cons ${esc(r.consClass)}">${esc(r.consequence)}</span>`; }
   function prioPill(p){ return `<span class="prio ${(p||'LOW').toLowerCase()}">${p||'LOW'}</span>`; }
-  function scoreColor(v){
-    const lo=-12, hi=6, t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
-    const r = t<.5 ? 255 : Math.round(255*(1-(t-.5)*2));
-    const g = t<.5 ? Math.round(255*t*2) : 200;
-    return `rgb(${r},${Math.max(60,g)},60)`;
-  }
+  /* the shared damage-score scale, red -> yellow -> blue (scoreFill, data.js) */
+  function scoreColor(v){ return scoreFill(v); }
 
   /* Choose black or white text from the actual score-chip background.
-     Pale yellow and green backgrounds receive dark text automatically,
-     while darker red/green backgrounds retain white text. */
+     Yellow and pale backgrounds receive dark text automatically,
+     while the dark red and dark blue ends retain white text. */
   function contrastTextColor(background){
     const text = String(background || '').trim();
     let rgb = null;
@@ -599,10 +595,10 @@
   }
   function ordinal(n){ const s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
   function scoreBar(label, v, key){
-    if (v==null) return `<div class="sbar"><div class="sbar-h"><span>${label} score</span><b class="mono">—</b></div><div class="sbar-track" style="background:linear-gradient(90deg,#e5484d 0%,#f5b545 50%,#2f9e44 100%)"></div></div>`;
+    if (v==null) return `<div class="sbar"><div class="sbar-h"><span>${label} score</span><b class="mono">—</b></div><div class="sbar-track" style="background:${scoreRampGradient(90)}"></div></div>`;
     return `<div class="sbar">
       <div class="sbar-h"><span>${label} score</span><b class="mono">${v>0?'+':''}${v.toFixed(1)}</b></div>
-      <div class="sbar-track" style="background:linear-gradient(90deg,#e5484d 0%,#f5b545 50%,#2f9e44 100%)"><span class="sbar-mark" style="left:${scorePct(scoreColorValue(key, v))}%"></span></div>
+      <div class="sbar-track" style="background:${scoreRampGradient(90)}"><span class="sbar-mark" style="left:${scorePct(scoreColorValue(key, v))}%"></span></div>
     </div>`;
   }
 

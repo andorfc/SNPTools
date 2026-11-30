@@ -297,7 +297,9 @@
      Two schemes:
        'classic'  — delegates to the real colorScale / colorScalePan from
                     support.js, so it is byte-identical to the original.
-       'snptools' — SNPImpact's ramp from snpimpact.js scoreColor().
+       'snptools' — the damage-score scale every SNPMaize tool shares
+                    (scoreRampRGB, data.js): ColorBrewer RdYlBu, blended
+                    smoothly, red -> pale yellow -> blue with no green.
 
      Sentinels (support.js) — NOT ramp values, and both schemes honour them:
                   undefined / NaN     score === 0
@@ -332,12 +334,9 @@
     var scheme = 'snptools';
 
     function clamp01(t) { return t < 0 ? 0 : (t > 1 ? 1 : t); }
-    function snpRGB(t) {
-      t = clamp01(t);
-      var r = t < 0.5 ? 255 : Math.round(255 * (1 - (t - 0.5) * 2));
-      var g = t < 0.5 ? Math.round(255 * t * 2) : 200;
-      return [r, Math.max(60, g), 60];
-    }
+    /* the damage-score scale every tool shares (scoreRampRGB, data.js):
+       ColorBrewer RdYlBu, dark red -> pale yellow -> dark blue */
+    function snpRGB(t) { return scoreRampRGB(clamp01(t)); }
     function snpRamp(t) { var c = snpRGB(t); return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
     function snpHex(t) {
       var c = snpRGB(t), s = '#', i;
@@ -450,14 +449,14 @@
 
 
 
-  /* compact horizontal score legend — benign (green) on the left,
-     strong effect (red) on the right, matching SNPImpact's score bar. */
+  /* compact horizontal score legend — benign (blue) on the left,
+     strong effect (red) on the right. */
   function buildLegendBar() {
     var wrap = document.createElement('div');
     wrap.className = 'pe-legend';
     var bar = document.createElement('div');
     bar.className = 'pe-legend-bar';
-    /* reversed: the ramp runs red -> green, the legend reads benign -> strong */
+    /* reversed: the ramp runs red -> blue, the legend reads benign -> strong */
     bar.style.background = THEME.gradientCSS(90, true);
     var labels = document.createElement('div'); labels.className = 'pe-legend-labels';
     labels.innerHTML = '<span>&gt; 0 (benign)</span><span>&minus;11</span><span>&lt; &minus;22 (strong)</span>';

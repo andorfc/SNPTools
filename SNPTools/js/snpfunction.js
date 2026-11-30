@@ -45,11 +45,12 @@
     const refDisp = ref.length>10 ? ref.slice(0,10)+'…' : ref;
     return `${pos}${refDisp}>${after}`;
   }
-  function scoreColor(v){ const lo=-12,hi=6,t=Math.max(0,Math.min(1,(v-lo)/(hi-lo))); const r=t<.5?255:Math.round(255*(1-(t-.5)*2)); const g=t<.5?Math.round(255*t*2):200; return `rgb(${r},${Math.max(60,g)},60)`; }
+  /* the shared damage-score scale, red -> yellow -> blue (scoreFill, data.js) */
+  function scoreColor(v){ return scoreFill(v); }
 
   /* Choose black or white text from the actual score-chip background.
-     Pale yellow and green backgrounds receive dark text automatically,
-     while darker red/green backgrounds retain white text. */
+     Yellow and pale backgrounds receive dark text automatically,
+     while the dark red and dark blue ends retain white text. */
   function contrastTextColor(background){
     const text = String(background || '').trim();
     let rgb = null;

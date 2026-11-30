@@ -7,21 +7,22 @@
  * ===================================================================== */
 
 /* ---- score-colour tokens, shared with SNPImpact -----------------------
-   The ramp below is the CSS twin of snpimpact.js scoreColor(): red at the
-   deleterious end, amber through the middle, green at the benign end.
+   The ramp below is the CSS twin of SCORE_RAMP in data.js, the damage-score
+   scale every tool shares (ColorBrewer RdYlBu): dark red at the deleterious
+   end, pale yellow through the middle, dark blue at the benign end.
    --pe-ramp runs deleterious -> benign; --pe-ramp-legend is reversed so
    legends read benign -> strong, left to right, as PanEffect always has. */
 .pe-native-root {
   --pe-ramp: linear-gradient(90deg,
-    rgb(255,60,60) 0%, rgb(255,127,60) 25%, rgb(255,200,60) 50%,
-    rgb(128,200,60) 75%, rgb(0,200,60) 100%);
+    #a50026, #d73027, #f46d43, #fdae61, #fee090, #ffffbf,
+    #e0f3f8, #abd9e9, #74add1, #4575b4, #313695);
   --pe-ramp-legend: linear-gradient(90deg,
-    rgb(0,200,60) 0%, rgb(128,200,60) 25%, rgb(255,200,60) 50%,
-    rgb(255,127,60) 75%, rgb(255,60,60) 100%);
+    #313695, #4575b4, #74add1, #abd9e9, #e0f3f8, #ffffbf,
+    #fee090, #fdae61, #f46d43, #d73027, #a50026);
   --pe-gap: #e8ebf1;                /* alignment gap / no data */
   --pe-marker: var(--navy, #13264a);/* matches .sbar-mark in main.css */
-  --pe-strong: #d6322a;             /* matches .prio.top */
-  --pe-benign: #1f8a4c;             /* matches --green */
+  --pe-strong: #a50026;             /* the scale's deleterious end */
+  --pe-benign: #313695;             /* the scale's benign end */
 }
 
 .pe-native-root { position: relative; overflow-x: auto; font-family: Arial, sans-serif; color: #141922; }

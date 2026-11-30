@@ -48,13 +48,13 @@
   /* ---------- palettes ---------- */
   function plddtHex(b){ return b>=90?'#0053d6': b>=70?'#65cbf3': b>=50?'#ffdb13':'#ff7d45'; }
   function plddtBand(b){ return b>=90?'Very high': b>=70?'Confident': b>=50?'Low':'Very low'; }
-  /* colour by the composite AI score (a z against the release's missense sites: -3 and below red, +1.5 and above green) */
+  /* colour by the composite AI score on the shared damage-score scale (scoreFill, data.js), spread
+     over the composite's own range (a z against the release's missense sites: -3 and below dark red,
+     +1.5 and above dark blue) */
   function impactHex(s){
     const n = finiteNumber(s);
     if (n == null) return '#8a93a3';
-    const lo=-3,hi=1.5,t=Math.max(0,Math.min(1,(n-lo)/(hi-lo)));
-    const r=t<.5?220:Math.round(220*(1-(t-.5)*2)), g=t<.5?Math.round(180*t*2):170;
-    return `rgb(${r},${Math.max(50,g)},55)`;
+    return scoreFill(n, -3, 1.5);
   }
   const DOM_FILL = ['#cdeccf','#cfe0fb','#efe0fb','#fde9cc'];
   const CONS_FILL = { lof:'#d6322a', missense:'#2f5bbf', lod:'#b54708', splice:'#6d28d9', indel:'#176c3a', syn:'#8a93a3' };
@@ -132,7 +132,7 @@
       <span class="fold-src-dot"></span>${src.label}</span>`;
   }
 
-  /* language-model score pill — same gradient (red→green) as SNPImpact / SNPFunction */
+  /* language-model score pill — the shared damage-score scale (red→yellow→blue) as SNPImpact / SNPFunction */
   function finiteNumber(v){
     if (v == null || v === '' || v === '.' || v === 'NA' || v === 'N/A') return null;
     const n = Number(v);
@@ -141,15 +141,12 @@
   function scoreColor(v){
     const n = finiteNumber(v);
     if (n == null) return '#8a93a3';
-    const lo=-12,hi=6,t=Math.max(0,Math.min(1,(n-lo)/(hi-lo)));
-    const r=t<.5?255:Math.round(255*(1-(t-.5)*2));
-    const g=t<.5?Math.round(255*t*2):200;
-    return `rgb(${r},${Math.max(60,g)},60)`;
+    return scoreFill(n);
   }
 
   /* Choose black or white text from the actual chip background. The 0.179
      luminance cutoff is the point at which black and white have equal WCAG
-     contrast; pale yellow/green chips therefore get dark text automatically. */
+     contrast; yellow and pale chips therefore get dark text automatically. */
   function contrastTextColor(background){
     const text = String(background || '').trim();
     let rgb = null;
