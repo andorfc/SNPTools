@@ -706,7 +706,7 @@ def t_curated(args, site):
         s = e.get('site') or {}
         rows.append({'id': e['id'], 'symbol': e.get('symbol'), 'gene': e.get('gene'), 'label': e.get('label'), 'mark': e.get('mark'),
                      'role': e.get('role'), 'variant_type': e.get('variant_type'), 'status': e.get('status'), 'trait': e.get('trait'),
-                     'site': f"{e['chr']}:{e['pos']} {e['ref']}>{e['alt']}" if e.get('pos') else None,
+                     'site': (f"{e['chr']}:{e['pos']}" + (f" {e['ref']}>{e['alt']}" if e.get('ref') and e.get('alt') else '')) if e.get('pos') else None,   # white entries may carry a position but no alleles
                      'favorable': e.get('favorable'), 'b73': s.get('b73'), 'carriers_hom': (s.get('nHom')), 'carriers_het': s.get('nHet'),
                      'site_qc': s.get('qc'), 'tier': s.get('priority'), 'composite': s.get('combined'),
                      'link': (site or '') + route('snpcurate', e['id'])})
