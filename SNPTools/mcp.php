@@ -205,7 +205,8 @@ final class SnpMcp {
     $errf = tempnam(sys_get_temp_dir(), 'snpq');
     $spec = array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('file', $errf, 'w'));   // child reads 0, writes 1 and 2
     $env = array();
-    foreach (array('PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'HDF5_USE_FILE_LOCKING') as $k) { $v = getenv($k); if ($v !== false) $env[$k] = $v; }
+    // SYSTEMROOT/WINDIR/TEMP/TMP: a Windows Python cannot start without SYSTEMROOT (absent on Linux, so a no-op there)
+    foreach (array('PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'HDF5_USE_FILE_LOCKING', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') as $k) { $v = getenv($k); if ($v !== false) $env[$k] = $v; }
     $env['PYTHONIOENCODING'] = 'utf-8';
     $env['SNPQ_TIMEOUT'] = (string) $timeout;         // the library stops itself at the budget and answers {"error": {"code": "timeout"}}
     if (!isset($env['HDF5_USE_FILE_LOCKING'])) $env['HDF5_USE_FILE_LOCKING'] = 'FALSE';

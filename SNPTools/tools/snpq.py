@@ -925,10 +925,11 @@ def main(argv):
     else:
         req = json.loads(sys.stdin.read() or '{}')
     budget = float(os.environ.get('SNPQ_TIMEOUT') or 0)      # wall-time budget set by mcp.php, from process start
+    alarm = budget > 0 and hasattr(signal, 'SIGALRM')        # no SIGALRM on Windows: run without the in-process budget there
     def expire(*_):
         raise QueryError(f'The query took longer than {budget:g} s and was stopped. Ask for a smaller region or fewer lines.', 'timeout')
     try:
-        if budget > 0:
+        if alarm:
             left = budget - (time.time() - T_START)
             if left <= 0: expire()
             signal.signal(signal.SIGALRM, expire)
@@ -938,7 +939,8 @@ def main(argv):
     except QueryError as e:
         out = {'ok': False, 'error': {'code': e.code, 'message': str(e), **e.extra}}
     finally:
-        if budget > 0: signal.setitimer(signal.ITIMER_REAL, 0)
+        if alarm: signal.setitimer(signal.ITIMER_REAL, 0)
+    sys.stdout.reconfigure(encoding='utf-8')   # mcp.php runs python -I, which ignores PYTHONIOENCODING; Windows would write cp1252
     json.dump(out, sys.stdout, default=jsonable, ensure_ascii=False)
     sys.stdout.write('\n')
     return 0
