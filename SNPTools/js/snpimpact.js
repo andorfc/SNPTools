@@ -538,7 +538,7 @@
           <button class="btn" onclick="IMPACT.fold('${r.id}')"
             title="${canFold(r) ? 'Show '+esc(peSub || r.variant)+' on the predicted structure' : 'View '+esc(r.gene)+' in SNPFold'}">${ICONS.fold} ${canFold(r) ? `SNPFold · ${esc(peSub || r.variant)}` : 'View in SNPFold'}</button>
           <button class="btn" data-g="${esc(r.gene)}" data-d="${esc(IMP.input.dataset)}" onclick="goFunction(this.dataset.g,this.dataset.d)">${ICONS.leaf||''} Gene in SNPFunction</button>
-          <button class="btn ghost" onclick="IMPACT.panEffect('${r.id}')"
+          <button class="btn" onclick="IMPACT.panEffect('${r.id}')"
             title="${peSub ? 'Highlight '+esc(peSub)+' in PanEffect' : 'View '+esc(r.gene)+' in PanEffect'}"
             ${canPanEffect(r)?'':'disabled'}>${ICONS.effect||''} ${peSub ? `PanEffect · ${esc(peSub)}` : 'PanEffect'} →</button>
           <button class="btn ghost" onclick="IMPACT.close()" aria-label="close">✕</button>
@@ -644,6 +644,8 @@
         .concat(['combined','combinedN','priority','percentile','impactLevel','maf','pos','ref','alt','shortlisted']);
       const rows=filtered();
       const line=r=>cols.map(c=>{ let v=(c==='shortlisted')?(IMP.shortlist.has(r.id)?'yes':''):r[c]; if(v==null)return '';
+        if(v==='—') return 'NA';   // display placeholder (no domain / no gene) — the em dash garbles as "â€”" in Excel
+        if(typeof v==='string') v=v.replace(/[′‘’]/g,"'");   // 5′/3′ UTR primes garble as "â€²" in Excel; write a plain apostrophe
         if(typeof v==='string' && /[",\n]/.test(v)) return '"'+v.replace(/"/g,'""')+'"'; return v; }).join(',');
       const head={plantcad2op:'plantcad2_onepass', combined:'composite_z', combinedN:'composite_scores'};   // plantcad2 = the 512-bp score, as before
       const csv=[cols.map(c=>head[c]||c).join(',')].concat(rows.map(line)).join('\n');
