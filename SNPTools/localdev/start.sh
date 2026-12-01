@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start a local SNPToolbox instance: PHP built-in web server on 127.0.0.1:${PORT:-8877},
+# Start a local SNPToolBox instance: PHP built-in web server on 127.0.0.1:${PORT:-8877},
 # document root = SNPTools/ (so processForm.php and lookupGeneModel.php run for real).
 #   PHP_BIN      php executable (default: php on PATH)
 #   PYTHON_PATH  python with h5py + numpy, used by processForm.php -> h5_to_vcf.py

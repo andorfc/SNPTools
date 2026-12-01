@@ -1,5 +1,5 @@
 /* =====================================================================
- *  snphelp.js — Help & FAQ page for the Maize SNPToolbox.
+ *  snphelp.js — Help & FAQ page for the Maize SNPToolBox.
  *
  *  Registers itself as the 'help' tool so the router can reach it, and
  *  exposes openHelp() for the MaizeGDB masthead link (which doesn't want
@@ -7,7 +7,7 @@
  *  suite and every dataset defined in data.js, plus a scores/annotations
  *  glossary and a short FAQ.
  *
- *  Depends on core.js (SNPToolbox, S, go, ICONS, renderNav) and — for the
+ *  Depends on core.js (SNPToolBox, S, go, ICONS, renderNav) and — for the
  *  live dataset table — data.js (Data.datasets). Degrades gracefully if
  *  Data isn't present.
  * ===================================================================== */
@@ -124,7 +124,7 @@ const SNPHelp = (function () {
       ['Gene model', 'The B73 v5 identifier and annotated exon, intron, CDS, and transcript structure assigned to a gene.'],
       ['Consequence / Effect', 'The predicted molecular result of a variant, such as synonymous, missense, splice-site, frameshift, stop gained, or intronic.'],
       ['Impact', 'A broad severity class assigned from the consequence: HIGH, MODERATE, LOW, or MODIFIER.'],
-      ['Priority', 'The Maize SNPToolbox ranking tier (TOP, HIGH, MODERATE, or LOW). A loss-of-function or splice-site change is TOP; a missense or in-frame change takes the tier of its composite AI score (TOP at or below the 5th percentile of the release’s missense sites, HIGH the 25th, MODERATE the 80th, LOW above); a variant with no score keeps its SnpEff level.'],
+      ['Priority', 'The Maize SNPToolBox ranking tier (TOP, HIGH, MODERATE, or LOW). A loss-of-function or splice-site change is TOP; a missense or in-frame change takes the tier of its composite AI score (TOP at or below the 5th percentile of the release’s missense sites, HIGH the 25th, MODERATE the 80th, LOW above); a variant with no score keeps its SnpEff level.'],
       ['Domain', 'A Pfam-annotated protein domain overlapping the affected residue; — means the residue is outside every domain.'],
       ['Het', 'Heterozygous: the accession carries one reference and one alternate allele, usually displayed as 0/1 or 1/0.'],
       ['Hom', 'Alternate homozygous: the accession carries two alternate alleles, displayed as 1/1.'],
@@ -133,7 +133,7 @@ const SNPHelp = (function () {
       ['MAF', 'Minor-allele frequency: the frequency of the less common allele, constrained to 0–0.5.'],
       ['Carrier', 'An accession with at least one copy of the alternate allele.'],
       ['Co-called sites', 'Sites where both accessions in a pair have non-missing genotype calls.'],
-      ['B73 RefGen v5', 'The maize reference assembly used for coordinates, REF alleles, gene models, and annotations throughout Maize SNPToolbox.'],
+      ['B73 RefGen v5', 'The maize reference assembly used for coordinates, REF alleles, gene models, and annotations throughout Maize SNPToolBox.'],
       ['Site QC', 'The class of a site from its heterozygous and homozygous carriers among all lines of the release: Pass, Het elevated, Het excess, Het only, or No carrier (see Scores & annotations).'],
       ['Usable / flagged site', 'Usable: Site QC Pass or Het elevated. Flagged: Het only or Het excess. A site with no carrier is neither.'],
       ['het (line mark)', 'Beside a line: its sample is heterozygous at more than 5% of clean sites (a Heterozygous sample); hover it for the share. Inbred lines are near 0.8%.'],
@@ -230,7 +230,7 @@ const SNPHelp = (function () {
       ['PlantCAD1 / PlantCAD2', 'DNA language-model score for the allele; PlantCAD2 is the one-pass long-context score (the CSV export also has the 512-bp score).'],
       ['Evo2', 'Evo2 DNA language-model score for the allele (every SNP), with ESM-C beside the ESM scores; empty where the store has no score yet.'],
       ['ESM / ESM2 / ESM3', 'Protein language-model score for the resulting amino-acid change.'],
-      ['Priority', 'Integrated Maize SNPToolbox evidence tier for the allele.'],
+      ['Priority', 'Integrated Maize SNPToolBox evidence tier for the allele.'],
       ['Site QC', 'The class of the allele’s site from its heterozygous and homozygous carriers across the panel.'],
       ['Het', 'Number of accessions carrying the allele heterozygously.'],
       ['Hom', 'Number of accessions carrying the allele as alternate homozygous.'],
@@ -264,7 +264,7 @@ const SNPHelp = (function () {
       ['Send to SNPGeo', 'In a record: maps the site across all lines of the chosen set in SNPGeo.'],
       ['Carriers (het / hom)', 'Heterozygous / homozygous carriers among the release lines.'],
       ['Site QC', 'The class of the site from its heterozygous and homozygous carriers.'],
-      ['Priority', 'The Maize SNPToolbox priority of the change, as SNPImpact computes it, with the composite AI score (z, how many of the four scores it averages, and its percentile among the release’s missense sites).'],
+      ['Priority', 'The Maize SNPToolBox priority of the change, as SNPImpact computes it, with the composite AI score (z, how many of the four scores it averages, and its percentile among the release’s missense sites).'],
       ['Favorable allele', 'Which allele a breeder wants, as the publication reads it: Alternate, Reference (B73\u2019s allele), Depends (on the market class, latitude or goal; the note beside it says what on), or a dash when the publication gives no direction or the alleles are not given.'],
       ['B73', 'B73\u2019s genotype at the site: Ref (homozygous for the reference allele, which is B73\u2019s own sequence at every site of this release), Het or Alt.'],
       ['Your lines', 'The allele passport of a set of lines: paste accession ids, line names or GRIN numbers, take the SNPVersity selection or the NAM founders, and read each line\u2019s genotype at every genotyped allele of the registry (H homozygous alternate, h heterozygous, \u00b7 reference, ? missing), coloured green where the line is homozygous for the favorable allele (pale green when heterozygous) and amber where it is homozygous for the alternate allele at an allele whose favorable allele is the reference, depends on the goal or is not known, with a count of favorable alleles per line. Nothing is queried: the genotypes come from the registry\u2019s carrier lists. Download the matrix as TSV, make the lines the SNPVersity selection, or click a column to select that allele\u2019s carriers. The address bar carries the lines (#snpcurate?lines=\u2026), so the passport can be shared.'],
@@ -400,7 +400,7 @@ const SNPHelp = (function () {
     ['Permalinks', 'The address bar follows what is on screen, so a link opens it again: #snpcurate/SC0003 opens that record; #snpfunction/<gene>, #snpfold/<gene>, #snpgeo/<gene> and #paneffect/<gene> open that gene; #snpgwas/<dataset> opens that GWAS dataset; #snpversity?ds=zmgrin2026_imp&chr=chr6&start=115183121&end=115185121 runs that region with the current selection. Back returns to the previous tool or record, and the tab is titled after the tool and the thing it shows.'],
     ['High Quality set', 'The GRIN-linked 2026 release is offered as two sets: Imputed (all 46,054,265 sites) and High Quality (27,787,101 sites: the sites with a carrier, less the common ones whose maxR² is below 0.2). Every tool works on either; they share their 933 lines, so a selection carries over when you switch. Genome-wide IBS in SNPCompare and SNPTree is precomputed on the Imputed set\u2019s sites.'],
     ['Min. maxR²', 'SNPVersity\u2019s table has a Min. maxR² filter beside Min. MAF: it hides the sites whose maxR² is below the value, and those without one.'],
-    ['Maize SNPToolbox', 'SNPTools and SNPMaize are now the Maize SNPToolbox: a SNP toolkit to explore variant diversity across maize germplasm.'],
+    ['Maize SNPToolBox', 'SNPTools and SNPMaize are now the Maize SNPToolBox: a SNP toolkit to explore variant diversity across maize germplasm.'],
     ['Site QC', 'Every site of the GRIN-linked 2026 release is classed from its heterozygous and homozygous carriers (Pass, Het elevated, Het excess, Het only, No carrier). SNPVersity and SNPGeo show the class on every site; SNPImpact, SNPFunction and SNPFold hide flagged and no-carrier sites by default; SNPTree and SNPCompare compute distances from usable sites, with a switch to all sites. Downloaded VCFs carry NHET, NHOM and SITEQC.'],
     ['Sample heterozygosity', 'Each line is classed Inbred, Elevated heterozygosity or Heterozygous sample from its share of heterozygous clean sites. Accession Explorer filters by it and exports it; the 20 heterozygous samples are marked het in SNPVersity and SNPFunction.'],
     ['SNPCurate', 'A new registry of the variants published for maize genes and what this release shows of them. Its gold, silver and white marks appear in SNPVersity (where a curated row is shaded), SNPImpact, SNPFunction, SNPFold and SNPGeo.'],
@@ -452,7 +452,7 @@ const SNPHelp = (function () {
         <th>Dataset</th><th>Reference</th><th>Accessions</th><th>Sites</th>
         <th>Filters</th><th>Het</th><th>INDELs</th><th>Imputed</th>
       </tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="hp-fine">This release offers the <b>MaizeGDB GRIN-linked 2026</b> dataset (release v1.4): 926 lines of Grzybowski et al. (2023), Beagle-imputed, plus 7 lines called separately at the same sites, including NAM founder CML103, each joined to its GRIN accession. Every Maize SNPToolbox tool reads the same set. Each site also carries a Site QC class from its heterozygous and homozygous carriers, and each line a sample heterozygosity class; both are computed from the release’s genotypes and leave them unchanged.</p>`;
+      <p class="hp-fine">This release offers the <b>MaizeGDB GRIN-linked 2026</b> dataset (release v1.4): 926 lines of Grzybowski et al. (2023), Beagle-imputed, plus 7 lines called separately at the same sites, including NAM founder CML103, each joined to its GRIN accession. Every Maize SNPToolBox tool reads the same set. Each site also carries a Site QC class from its heterozygous and homozygous carriers, and each line a sample heterozygosity class; both are computed from the release’s genotypes and leave them unchanged.</p>`;
   }
 
   /* ---- in-depth MaizeGDB 2026 dataset description ---- */
@@ -539,7 +539,7 @@ const SNPHelp = (function () {
           <p class="hp-fine">“High Coverage” describes the broader filtered set; “High Quality” is the stricter subset. A locus count refers to a genomic variant position in the complete dataset, not the number of rows returned for a particular region or accession selection.</p>
 
           <h3>What is stored and displayed</h3>
-          <p>The underlying resource is maintained in VCF and HDF5 forms. SNPVersity sends the selected dataset, genomic interval, and accession list to the server, which extracts the requested slice and returns a VCF. Maize SNPToolbox then reuses that same genotype matrix in SNPImpact, SNPCompare, SNPTree, and related pages. Each site may include REF and ALT alleles, accession genotypes, predicted molecular consequence, gene association, mapping quality, genotype completeness, linkage-disequilibrium support, allele frequency, Pfam domain context, and DNA- or protein-language-model scores when available.</p>
+          <p>The underlying resource is maintained in VCF and HDF5 forms. SNPVersity sends the selected dataset, genomic interval, and accession list to the server, which extracts the requested slice and returns a VCF. Maize SNPToolBox then reuses that same genotype matrix in SNPImpact, SNPCompare, SNPTree, and related pages. Each site may include REF and ALT alleles, accession genotypes, predicted molecular consequence, gene association, mapping quality, genotype completeness, linkage-disequilibrium support, allele frequency, Pfam domain context, and DNA- or protein-language-model scores when available.</p>
 
           <h3>Source projects</h3>
           <p>The panel was assembled from multiple public projects rather than one experiment. This increases biological and geographic diversity, but it also means sequencing depth, library preparation, and project design can differ among accessions. The standardized alignment, calling, and filtering workflow reduces—though does not completely remove—these study-to-study differences.</p>
@@ -626,9 +626,9 @@ const SNPHelp = (function () {
 
     page.innerHTML = `
       <section class="hp-hero">
-        <div class="hp-eyebrow">Maize SNPToolbox · SNPVersity 2.1 · B73 RefGen v5</div>
+        <div class="hp-eyebrow">Maize SNPToolBox · SNPVersity 2.1 · B73 RefGen v5</div>
         <h1>Help &amp; FAQ</h1>
-        <p>Maize SNPToolbox is a SNP toolkit to explore variant diversity across maize germplasm. Everything starts from a genomic
+        <p>Maize SNPToolBox is a SNP toolkit to explore variant diversity across maize germplasm. Everything starts from a genomic
            query and flows between tools without re-running it — this page explains each tool, the datasets behind
            them, and the vocabulary you\u2019ll meet along the way.</p>
         <div class="hp-jump">
@@ -698,7 +698,7 @@ const SNPHelp = (function () {
       <section class="hp-foot">
         <div>
           <b>Still stuck?</b>
-          <p>Maize SNPToolbox is part of MaizeGDB, the Maize Genetics and Genomics Database.</p>
+          <p>Maize SNPToolBox is part of MaizeGDB, the Maize Genetics and Genomics Database.</p>
         </div>
         <div class="hp-foot-btns">
           <button class="hp-open" onclick="go('snpversity')">Start in SNPVersity ${ico('caret')}</button>
@@ -862,7 +862,7 @@ const SNPHelp = (function () {
     return g ? g.items : [];
   }
 
-  if (typeof SNPToolbox!=='undefined') SNPToolbox.register('help', { render });
+  if (typeof SNPToolBox!=='undefined') SNPToolBox.register('help', { render });
   return { render, open, definitionsFor };
 })();
 if (typeof window!=='undefined'){ window.SNPHelp = SNPHelp; window.openHelp = SNPHelp.open; }

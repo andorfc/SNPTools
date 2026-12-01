@@ -1,6 +1,6 @@
 /* =====================================================================
- *  snpgwas.js — GWAS Explorer (Manhattan plot) as a native SNPToolbox panel.
- *  Registers 'snpgwas'. Loads AFTER core.js + data.js (needs SNPToolbox, S,
+ *  snpgwas.js — GWAS Explorer (Manhattan plot) as a native SNPToolBox panel.
+ *  Registers 'snpgwas'. Loads AFTER core.js + data.js (needs SNPToolBox, S,
  *  go(), and Data.chromLengths() for shared genome geometry).
  *
  *  Multi-dataset model: data/gwas/manifest.json lists every available
@@ -2627,7 +2627,7 @@
       activeEntry ? [activeEntry.trait, activeEntry.measure, activeEntry.population].filter(Boolean).join(' · ') : '');
   }
 
-  SNPToolbox.register('snpgwas', {
+  SNPToolBox.register('snpgwas', {
     render: render,
     /* Programmatic region selection: same as a drag-select over bp lo..hi on one
        chromosome of the loaded dataset (used by the headless tests; also a hook

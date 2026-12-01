@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-build_maize_samples.py -- derive the SNPToolbox sample manifest for the maize
+build_maize_samples.py -- derive the SNPToolBox sample manifest for the maize
 GRIN-linked release from the project tables (first built for v1; the committed
 v1.4 manifest adds the separately called lines, CML103 included, as class E rows).
 
@@ -8,7 +8,7 @@ One row per VCF sample column of the v1 set (crosswalk classes A, B and C of
 grz2023_grin_crosswalk.tsv). This manifest is the single join key used by
 build_maize_trait_catalog.py and build_maize_snpgeo_data.py:
 
-    sample_id        SNPToolbox / release VCF column name (e.g. ZmG_B73)
+    sample_id        SNPToolBox / release VCF column name (e.g. ZmG_B73)
     base_id          sample_id without the replicate suffix
     rep, reps        replicate index / count for base_id (fusarium convention)
     vcf_name         Grzybowski et al. 2023 VCF column (source genotype)

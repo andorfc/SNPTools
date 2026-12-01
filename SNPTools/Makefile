@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-# SNPToolbox maize (zmgrin2026) data build + local instance.   make help
+# SNPToolBox maize (zmgrin2026) data build + local instance.   make help
 # Default to the conda env built for this port when it exists; override with PHP_BIN=/PYTHON_PATH=.
 LOCAL_ENV ?= $(HOME)/.claude-science/conda/envs/snptools-local
 PY        ?= $(if $(wildcard $(LOCAL_ENV)/bin/python),$(LOCAL_ENV)/bin/python,python3)

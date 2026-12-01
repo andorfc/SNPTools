@@ -256,7 +256,7 @@ function traitMatchExcept(r, skip){
 function traitVisible(){ return TRAIT.rows.filter(traitMatch); }
 
 /* ================= PAGE ================= */
-SNPToolbox.register('snptrait', { render: renderTrait });
+SNPToolBox.register('snptrait', { render: renderTrait });
 
 function renderTrait(){
   injectTraitCSS();

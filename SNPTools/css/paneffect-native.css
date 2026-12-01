@@ -1,5 +1,5 @@
 /* =====================================================================
- *  paneffect-native.css — PanEffect styles scoped for the SNPToolbox panel.
+ *  paneffect-native.css — PanEffect styles scoped for the SNPToolBox panel.
  *  Everything is scoped under .pe-native-root so PanEffect's generic class
  *  names (.content, .heatmap, .geneModel, …) can't collide with the shell.
  *  EXCEPTION: .tooltip / .tooltipdomain are appended to <body> by the

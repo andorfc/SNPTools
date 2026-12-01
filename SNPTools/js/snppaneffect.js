@@ -1,14 +1,14 @@
 /* =====================================================================
- *  snppaneffect.js — PanEffect as a native SNPToolbox panel.
+ *  snppaneffect.js — PanEffect as a native SNPToolBox panel.
  *
- *  Loads AFTER core.js (needs SNPToolbox, S, ICONS, go()).  Registers the
+ *  Loads AFTER core.js (needs SNPToolBox, S, ICONS, go()).  Registers the
  *  'paneffect' tool.  One left-menu item hosts both views (Variant effects
  *  in B73 / Pan-genome) as a Both / B73 / Pan-genome toggle, plus a gene +
  *  ESM picker.  Other tools deep-link straight to a highlighted missense
  *  variant via the global goPanEffect().
  *
  *  Three panel behaviours make the single-item model work well:
- *    1. Breadcrumb reflects the active view   (Maize SNPToolbox › PanEffect › B73)
+ *    1. Breadcrumb reflects the active view   (Maize SNPToolBox › PanEffect › B73)
  *    2. Smart default                          (canonical → Both, else B73;
  *                                               arriving from a variant → B73)
  *    3. Canonical-aware Pan option             (Pan/Both disabled off-canonical,
@@ -514,5 +514,5 @@
   /* ------------------------------------------------------------------ *
    *  register with the suite shell                                     *
    * ------------------------------------------------------------------ */
-  SNPToolbox.register('paneffect', { render: render });
+  SNPToolBox.register('paneffect', { render: render });
 })();

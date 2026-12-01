@@ -415,7 +415,7 @@ table.vcf tbody tr.cur-row-silver > td:first-child{box-shadow:inset 4px 0 0 #9ba
   .runbar{flex-wrap:wrap}                               /* Accession Explorer's CSV / JSON / Send ran off a phone */
 }
 @media(max-width:560px){
-  .crumb > b:first-child,.crumb > svg{display:none}     /* "Maize SNPToolbox ›": the tool name is enough */
+  .crumb > b:first-child,.crumb > svg{display:none}     /* "Maize SNPToolBox ›": the tool name is enough */
   .send-lbl,.selchip-lbl{display:none}                  /* icon + count; the buttons keep aria-labels */
   #sendBtn{padding:8px 10px}
 }

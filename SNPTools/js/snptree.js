@@ -11,7 +11,7 @@
  *  Hand-off: SNPVersity sets  S.treeInput = {rows, accs, chr, start, end,
  *  dataset, datasetName, vcfUrl}  then calls go('snptree').
  *
- *  Depends on core.js (SNPToolbox, S, go, ICONS) and data.js (Data).
+ *  Depends on core.js (SNPToolBox, S, go, ICONS) and data.js (Data).
  * ===================================================================== */
 const SNPTree = (function () {
 
@@ -576,7 +576,7 @@ const SNPTree = (function () {
   }
 
   /* register with the suite shell */
-  if (typeof SNPToolbox !== 'undefined') SNPToolbox.register('snptree', { render });
+  if (typeof SNPToolBox !== 'undefined') SNPToolBox.register('snptree', { render });
 
   return { render, draw, setOpt, toCompare, forceBuild, copyText, downloadText,
            downloadSVG, downloadPNG, downloadPDF,

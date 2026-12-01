@@ -1,9 +1,9 @@
-# SNPToolbox
+# SNPToolBox
 
 > A browser-based suite of tools for exploring maize genomic variation, developed by
 > [MaizeGDB](https://maizegdb.org) and funded by USDA-ARS.
 
-SNPToolbox is a single-page web application for querying a maize variant dataset across hundreds of
+SNPToolBox is a single-page web application for querying a maize variant dataset across hundreds of
 lines, annotating each variant with its predicted effect and DNA / protein language-model scores,
 and handing a selection to a family of connected tools: trait-based line selection, geography,
 variant prioritization, gene function, protein structure, similarity and phylogeny. All
@@ -39,7 +39,7 @@ modules, loaded in order by `index.html`.
 
 - **`js/core.js`** loads first: icons, the tool registry, the shared state `S`, the router
   (`go(id)`), the left-rail navigation, tooltips, the top-bar selection chip and toasts. Each tool
-  registers itself with `SNPToolbox.register(id, { render })`.
+  registers itself with `SNPToolBox.register(id, { render })`.
 - **`js/data.js`** is the data layer. Everything that touches the variant store, the accession
   catalogue, gene models, domains or structures goes through the `Data` object.
 - **Tool modules** (`js/snpversity.js`, `js/snptrait.js`, ...) each own one page and its state.
@@ -401,7 +401,7 @@ make test PHP_BIN=/path/to/php PYTHON_PATH=/path/to/python
   `data/gwas/manifest.json`.
 - Base maps: Natural Earth (public domain).
 
-<!-- TODO: add the preferred citation for SNPToolbox itself. -->
+<!-- TODO: add the preferred citation for SNPToolBox itself. -->
 
 ---
 

@@ -1,6 +1,6 @@
-# The Maize SNPToolbox MCP server
+# The Maize SNPToolBox MCP server
 
-`mcp.php` makes the Maize SNPToolbox instance a [Model Context Protocol](https://modelcontextprotocol.io) server, so an
+`mcp.php` makes the Maize SNPToolBox instance a [Model Context Protocol](https://modelcontextprotocol.io) server, so an
 LLM client (Claude, Claude Code, Cursor, any MCP client) can ask it about variants, lines, passport and
 trait data, curated alleles, identity-by-state and GWAS, and get answers that agree with the pages and
 carry permalinks back to them. It is built to work alongside the MaizeGDB MCP server

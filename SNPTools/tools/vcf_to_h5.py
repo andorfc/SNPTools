@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""vcf_to_h5.py -- build a SNPToolbox HDF5 genotype store from a (b)gzipped VCF.
+"""vcf_to_h5.py -- build a SNPToolBox HDF5 genotype store from a (b)gzipped VCF.
 
     python3 tools/vcf_to_h5.py <in.vcf[.gz]> <out.h5> [--samples ids.txt] [--chunk 200000] [--h5-chunk 65536]
 

@@ -1,4 +1,4 @@
-# Running the maize SNPToolbox instance locally (Accession Explorer + SNPGeo port)
+# Running the maize SNPToolBox instance locally (Accession Explorer + SNPGeo port)
 
 Tree: `~/Documents/code/SNPTools_maize_port` (the branch `maize-grin-2026` on github andorfc/SNPTools =
 `main` @ `4bf370d8` + the patches in `patches/`, applied in order). Dataset with metadata and a local
@@ -136,7 +136,7 @@ The page loads d3 v5 and fonts from public CDNs, so the browser needs internet a
    The top bar's **selection chip** (list icon + count, patch 0033) shows SNPVersity's selection in
    every tool and opens the same drawer; outside SNPVersity, Apply sets the selection SNPVersity
    queries next and a toast offers Undo / Open SNPVersity. On a 375 px screen the top bar now fits
-   (16 px gutters; "Maize SNPToolbox ›" and the button labels drop to icons below 560 px).
+   (16 px gutters; "Maize SNPToolBox ›" and the button labels drop to icons below 560 px).
    *Send N lines to SNPVersity…* opens a dialog like GWAS Explorer's: *replace* the accessions
    selected in SNPVersity (pre-ticked) or *keep them and add* (it says how many lines are new).
    Accession Explorer starts with nothing selected and keeps its own selection between visits.

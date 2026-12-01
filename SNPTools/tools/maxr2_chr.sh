@@ -7,7 +7,7 @@ C=$1; SD=$2
 G=/90daydata/maizegdb/carson/grz2023; R=$G/release_v1.4; B=$G/snptools_build/$C; O=$G/snptools_build/maxr2; mkdir -p $B $O
 T=$(mktemp -d "${TMPDIR:-/tmp}/mx_${C}.XXXXXX"); trap 'rm -rf "$T"' EXIT   # a fresh folder per run; a stale fifo made the next mkfifo fail
 M=$B/zmgrin2026_v1.4_${C}_933.gt.vcf.gz
-if [ ! -s $M.tbi ]; then   # same 933-sample merge as stageB_ceres.sh (reused by the SNPToolbox build)
+if [ ! -s $M.tbi ]; then   # same 933-sample merge as stageB_ceres.sh (reused by the SNPToolBox build)
   bcftools annotate --threads 2 -x ^FORMAT/GT $R/all/grz2023_release_v1.4_all_$C.vcf.gz -Oz -o $T/imp.vcf.gz; bcftools index -t $T/imp.vcf.gz
   bcftools view -s ^ZmG_KI9 -r $C $R/companion/grz2023_release_v1.4_direct_calls_8lines.vcf.gz -Ou | \
     bcftools annotate -x INFO,FILTER,^FORMAT/GT -Oz -o $T/comp.vcf.gz; bcftools index -t $T/comp.vcf.gz

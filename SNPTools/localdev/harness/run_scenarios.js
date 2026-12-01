@@ -78,7 +78,7 @@ async function until(site, expr, ms = 8000){
     R.store = JSON.parse(require('child_process').execFileSync(process.env.PYTHON_PATH || 'python3', ['-c',
       'import h5py,json,glob,os,sys\nr={}\nfor f in sorted(glob.glob(sys.argv[1]+"/hdf5/grin2026/zmgrin2026_chr*_impute.h5")):\n  h=h5py.File(f,"r"); r[os.path.basename(f).split("_")[1]]=int(h["POS"].shape[0]); h.close()\nprint(json.dumps(r))', ROOT]).toString());
   } catch (e) { R.store = {error: String(e.message || e).slice(0, 200)}; }
-  R.load = {registry: $('Object.keys(SNPToolbox.registry)'), nav: $('[...document.querySelectorAll("#nav .navitem")].map(b=>b.textContent.trim().replace(/\\s+/g," "))'),
+  R.load = {registry: $('Object.keys(SNPToolBox.registry)'), nav: $('[...document.querySelectorAll("#nav .navitem")].map(b=>b.textContent.trim().replace(/\\s+/g," "))'),
             datasets: $('Data.datasets().map(d=>d.id)'), zmgrinN: $('Data.accessionsFor("zmgrin2026_imp").length'),
             otherFamilies: $('Object.keys(window.SNP_CATALOG.families)'),
             defaultDataset: $('S.dataset')};   // initial release: zmgrin2026_imp only (MaizeGDB 2026 commented out)
@@ -292,10 +292,10 @@ async function until(site, expr, ms = 8000){
   await site.wait(100);
   await until(site, 'document.querySelector(\'button.gwx-chip[data-entry="tibbscortes2024_nam_tpbn_intcp"]\')');
   $('document.querySelector(\'button.gwx-chip[data-entry="tibbscortes2024_nam_tpbn_intcp"]\').click()');
-  await until(site, 'SNPToolbox.registry.snpgwas.activeEntryId()==="tibbscortes2024_nam_tpbn_intcp" && document.getElementById("gwxOpenSendBtn")', 20000);
-  W.entry = $('SNPToolbox.registry.snpgwas.activeEntryId()');
+  await until(site, 'SNPToolBox.registry.snpgwas.activeEntryId()==="tibbscortes2024_nam_tpbn_intcp" && document.getElementById("gwxOpenSendBtn")', 20000);
+  W.entry = $('SNPToolBox.registry.snpgwas.activeEntryId()');
   const openPopup = async () => {
-    $('SNPToolbox.registry.snpgwas.selectRegion(2, 4491424, 4499434)'); await site.wait(50);
+    $('SNPToolBox.registry.snpgwas.selectRegion(2, 4491424, 4499434)'); await site.wait(50);
     $('document.getElementById("gwxOpenSendBtn").click()'); await site.wait(50);
   };
   await openPopup();
@@ -354,8 +354,8 @@ async function until(site, expr, ms = 8000){
     $f('[...document.querySelectorAll(".gwx-trait-dd-opt")].find(b=>b.getAttribute("data-value")==="Tassel Branch Number").click()');
     await u('document.querySelector(\'button.gwx-chip[data-entry="tibbscortes2024_nam_tpbn_intcp"]\')');
     $f('document.querySelector(\'button.gwx-chip[data-entry="tibbscortes2024_nam_tpbn_intcp"]\').click()');
-    await u('SNPToolbox.registry.snpgwas.activeEntryId()==="tibbscortes2024_nam_tpbn_intcp" && document.getElementById("gwxOpenSendBtn")');
-    $f('SNPToolbox.registry.snpgwas.selectRegion(2, 4491424, 4499434)'); await f.wait(50);
+    await u('SNPToolBox.registry.snpgwas.activeEntryId()==="tibbscortes2024_nam_tpbn_intcp" && document.getElementById("gwxOpenSendBtn")');
+    $f('SNPToolBox.registry.snpgwas.selectRegion(2, 4491424, 4499434)'); await f.wait(50);
     $f('document.getElementById("gwxOpenSendBtn").click()'); await f.wait(50);
     F.popupDefault = {value: $f('document.getElementById("gwxSendDataset").value'), replace: $f('document.getElementById("gwxSendAccReplaceChk").checked'),
                       map: $f('document.getElementById("gwxSendMap").textContent'),
@@ -1134,8 +1134,8 @@ async function until(site, expr, ms = 8000){
     $p(`location.hash='#nosuchtool'`); await s16.wait(200);
     P.unknown = $p(`({tool:S.tool, hash:location.hash})`);
     $p(`location.hash='#snpgwas/tibbscortes2024_nam_asi_intcp'`);
-    for (let i = 0; i < 50; i++){ await s16.wait(200); if ($p(`SNPToolbox.registry.snpgwas.activeEntryId()==='tibbscortes2024_nam_asi_intcp' && location.hash.indexOf('/')>0`)) break; }
-    P.gwas = $p(`({tool:S.tool, active:SNPToolbox.registry.snpgwas.activeEntryId(), hash:location.hash, title:document.title})`);
+    for (let i = 0; i < 50; i++){ await s16.wait(200); if ($p(`SNPToolBox.registry.snpgwas.activeEntryId()==='tibbscortes2024_nam_asi_intcp' && location.hash.indexOf('/')>0`)) break; }
+    P.gwas = $p(`({tool:S.tool, active:SNPToolBox.registry.snpgwas.activeEntryId(), hash:location.hash, title:document.title})`);
     P.errors = s16.errors.filter(e => !/favicon/.test(e));
     s16.window.close(); }
 

@@ -4,7 +4,7 @@
    Ported from MaizeGDB's css/mgdb-gene-function.css (2026-09-30) so a gene's
    function looks the same on both sites. The MaizeGDB tokens the rules read
    (--mgdb-space-*, --mgdb-text-*, surfaces) are defined on .gf below and
-   mapped to SNPToolbox's denser type scale (14px body, not MaizeGDB's 16px);
+   mapped to SNPToolBox's denser type scale (14px body, not MaizeGDB's 16px);
    the aspect colours (BP green, MF blue, CC wine) and the gold for "this
    one" are MaizeGDB's own. The protein-class rules are left out with the
    block they styled.
@@ -96,7 +96,7 @@
 @media (max-width: 480px) { .gf-tiles { grid-template-columns: 1fr; } }
 
 /* --------------------------------------------------------------------------
-   The view switch (SNPToolbox's .seg control) and the panes
+   The view switch (SNPToolBox's .seg control) and the panes
    -------------------------------------------------------------------------- */
 
 .gf-switchbar { display: flex; align-items: center; gap: var(--mgdb-space-3); margin: 0 0 var(--mgdb-space-4); }

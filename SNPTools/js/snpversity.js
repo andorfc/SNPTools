@@ -925,7 +925,7 @@ function sendGate(tool){
       ? {ok:false, msg:'Selected data too large for SNPCompare - choose a smaller region, a lower-density SNP set, or fewer accessions'}
       : {ok:true};
   if(tool==='geo')
-    return !(typeof SNPToolbox!=='undefined' && SNPToolbox.registry && SNPToolbox.registry.snpgeo)
+    return !(typeof SNPToolBox!=='undefined' && SNPToolBox.registry && SNPToolBox.registry.snpgeo)
       ? {ok:false, msg:'SNPGeo is not loaded on this deployment'}
       : (V > 400000 ? {ok:false, msg:'Too many variants for SNPGeo - choose a smaller region'} : {ok:true});
   return {ok:true};
@@ -1370,4 +1370,4 @@ function setPage(p){S.page=p;renderTable();document.querySelector('.tbl-wrap').s
 
 
 /* register with the suite shell */
-SNPToolbox.register('snpversity', { render(){ renderVersity(); } });
+SNPToolBox.register('snpversity', { render(){ renderVersity(); } });

@@ -2,7 +2,7 @@
  *  core.js — suite shell: icons, tool registry, shared state, router,
  *  nav, placeholder pages, tooltips, menus. Loaded FIRST.
  *  Tool files (snpversity.js, snpimpact.js, …) register themselves with
- *  SNPToolbox.register(id, { render(page){…} }).  data.js owns all data.
+ *  SNPToolBox.register(id, { render(page){…} }).  data.js owns all data.
  * ===================================================================== */
 
 /* ================= ICONS ================= */
@@ -149,7 +149,7 @@ const S = {
 };
 
 /* ================= TOOL REGISTRY ================= */
-const SNPToolbox = { registry:{}, register(id,def){ this.registry[id]=def; } };
+const SNPToolBox = { registry:{}, register(id,def){ this.registry[id]=def; } };
 
 /* ================= RENDER NAV ================= */
 function renderNav(){
@@ -181,7 +181,7 @@ function renderNav(){
    go() writes "#<tool>"; a tool writes its thing with setRoute() once it is on screen. Each write
    is a history entry, so Back returns to the previous tool or thing. A hash the app did not write
    (Back, Forward, a pasted link, the first load) is applied by applyRoute(). The tab title follows:
-   "Maize SNPToolbox · SNPCurate · DGAT1-2 F469 insertion". */
+   "Maize SNPToolBox · SNPCurate · DGAT1-2 F469 insertion". */
 const ROUTE = {current:''};
 function routeHash(id, thing, query){ return '#'+id+(thing?'/'+encodeURIComponent(thing):'')+(query?'?'+query:''); }
 /* the tool's thing on screen: thing = a gene, a record id, a dataset id (encoded in the hash),
@@ -190,7 +190,7 @@ function setRoute(id, thing, label, query){
   const h=routeHash(id, thing, query);
   ROUTE.current=h;
   if(location.hash!==h){ try{ location.hash=h; }catch(e){} }
-  document.title='Maize SNPToolbox · '+((TOOLS[id]&&TOOLS[id].name)||id)+(label?' · '+label:'');
+  document.title='Maize SNPToolBox · '+((TOOLS[id]&&TOOLS[id].name)||id)+(label?' · '+label:'');
 }
 function parseRoute(h){
   const m=/^#([a-z]+)(?:\/([^?]*))?(?:\?(.*))?$/.exec(h||'');
@@ -228,7 +228,7 @@ function go(id){
   hideToast();
   const page=document.getElementById('page');
   page.className='page fade';
-  const tool=SNPToolbox.registry[id];
+  const tool=SNPToolBox.registry[id];
   try{
     if(tool && typeof tool.render==='function') tool.render(page);
     else renderToolPage(id);
@@ -241,7 +241,7 @@ function go(id){
   if(!ROUTE.current){
     // a pasted link to this tool whose thing is still loading (e.g. a SNPVersity region) keeps its hash
     const r=parseRoute(location.hash);
-    if(r&&r.id===id){ ROUTE.current=location.hash; document.title='Maize SNPToolbox · '+TOOLS[id].name; }
+    if(r&&r.id===id){ ROUTE.current=location.hash; document.title='Maize SNPToolBox · '+TOOLS[id].name; }
     else setRoute(id,'');
   }
   refreshSelChip();
@@ -250,7 +250,7 @@ function go(id){
 /* ================= TOOL PLACEHOLDER PAGES ================= */
 function renderToolPage(id){
   const t=TOOLS[id]; const p=document.getElementById('page'); p.className='page fade';
-  const feats=t.feats||[['star','In development','This module is part of the Maize SNPToolbox roadmap.'],['compare','Connected','It will share selections with the rest of the suite.'],['dna','Same data','Built on the unified variant database.']];
+  const feats=t.feats||[['star','In development','This module is part of the Maize SNPToolBox roadmap.'],['compare','Connected','It will share selections with the rest of the suite.'],['dna','Same data','Built on the unified variant database.']];
   p.innerHTML=`
     <div class="tool-hero">
       <div class="ti" style="background:${t.color}">${ICONS[t.icon]}</div>
@@ -265,7 +265,7 @@ function renderToolPage(id){
       ${feats.map(f=>`<div class="feat"><div class="fi">${ICONS[f[0]]}</div><h4>${f[1]}</h4><p>${f[2]}</p></div>`).join('')}
     </div>
     <div class="mock-strip">
-      <div class="ms-h">Part of the integrated Maize SNPToolbox platform</div>
+      <div class="ms-h">Part of the integrated Maize SNPToolBox platform</div>
       <p style="margin:0;color:var(--muted);font-size:13px">Selections flow between tools — pick accessions in <a href="#" onclick="go('snpversity');return false">SNPVersity</a>, then send them here for ${t.tag.toLowerCase()}. Built on the same unified variant database, annotations, and B73 v5 coordinates.</p>
     </div>`;
 }
@@ -386,12 +386,12 @@ function toggleRail(show){document.getElementById('rail').classList.toggle('show
 function init(){
   try{ renderNav(); if(!applyRoute(location.hash)) go('snpversity'); }
   catch(err){
-    console.error('SNPToolbox init error:',err);
+    console.error('SNPToolBox init error:',err);
     var p=document.getElementById('page');
     if(p) p.innerHTML='<pre style="white-space:pre-wrap;color:#b42318;padding:20px;font-family:monospace">'+String(err&&err.stack||err)+'</pre>';
   }
 }
 // tool <script>s are synchronous and sit before this point in the body,
-// so by the time DOMContentLoaded fires they have all called SNPToolbox.register().
+// so by the time DOMContentLoaded fires they have all called SNPToolBox.register().
 if(document.readyState==='complete') setTimeout(init,0);
 else document.addEventListener('DOMContentLoaded',init);

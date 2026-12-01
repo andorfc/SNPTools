@@ -8,7 +8,7 @@
  *  Also:      ibsCompare.php?probe=1&dataset=<family>  -> {"dataset","available","n","sites":[..],"trees":[..]}
  *             ibsCompare.php?tree=nj|upgma&dataset=<family> -> the precomputed genome-wide Newick
  *
- *  dataset = SNPToolbox dataset FAMILY (Data.familyOf); SNPCompare and SNPTree always send it.
+ *  dataset = SNPToolBox dataset FAMILY (Data.familyOf); SNPCompare and SNPTree always send it.
  *  Without it the release's family is assumed: zmgrin2026 (MaizeGDB GRIN-linked 2026).
  *  mgdb2026 (unchanged layout), files in ./distance/ :
  *    maizegdb_allchr_final_similarity.csv   dense 2710x2710, headerless, symmetric, 0..1

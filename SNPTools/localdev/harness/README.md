@@ -155,7 +155,7 @@ from `../build_test_store.sh`; the MaizeGDB 2026 cases are kept in the code, swi
    SNPFunction; a coding variant of Zm00001eb406050 gets SNPFold's ring and table badge. Then the
    same pages without `js/snpcurate.data.js`: no badge, no block, no error.
 17. The change list of 3 October 2026, `check_ui_changes.py` (needs the full chr2 and chr4 stores): the name
-   Maize SNPToolbox and its tagline in the left panel, masthead, breadcrumb and title; SNPVersity on the tga1
+   Maize SNPToolBox and its tagline in the left panel, masthead, breadcrumb and title; SNPVersity on the tga1
    interval (maxR² to hundredths against the VCF, PlantCAD headers in two lines, the curated row's site
    and annotation cells on gold, gene models linked to MaizeGDB); no "Load data from SNPVersity" before a
    result, then the offer and the button in SNPTree, SNPImpact and SNPCompare; SNPCompare's PI number
@@ -185,7 +185,7 @@ Outputs in `../out/`: `results.json`, `results_brief.json`, map PNG/SVG files (t
 `check_snptrait.py`, `check_snpgeo_counts.py`, `check_gwas_handoff.py`, `check_gene_consequences.py`, `check_site_qc.py`, `check_site_qc_ui.py`, `check_snpcurate.py`, `check_ui_changes.py`, `check_hq_dataset.py` and `check_feedback.py` recompute the numbers independently from
 the catalogue, trait side-file, region records and fixture VCF.
 
-`check_mcp.py <root>` starts PHP's built-in server on the tree and checks the Maize SNPToolbox MCP server
+`check_mcp.py <root>` starts PHP's built-in server on the tree and checks the Maize SNPToolBox MCP server
 (`mcp.php` + `tools/snpq.py`) over HTTP: the JSON-RPC transport (GET page, OPTIONS, 405, bad JSON,
 notifications, batches, initialize, tools/list, unknown method/tool, argument validation, the
 time budget) and the ten tools against the data the pages are built from (registry carriers,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""snpq.py -- the query library behind the Maize SNPToolbox MCP server (mcp.php).
+"""snpq.py -- the query library behind the Maize SNPToolBox MCP server (mcp.php).
 
 One call = one process, like processForm.php -> h5_to_vcf.py: mcp.php validates the JSON-RPC
 request, then runs
@@ -14,7 +14,7 @@ distance/zmgrin2026 -- through the mirrors of the page logic in tools/build_snpc
 rule, consequence classes, composite z and priority tiers, annotation parsing), so an answer here
 agrees with what the same question shows on the page.
 
-Answers are bounded (CAPS below) and every one carries `links`: Maize SNPToolbox permalinks (#tool/thing
+Answers are bounded (CAPS below) and every one carries `links`: Maize SNPToolBox permalinks (#tool/thing
 hash routes) that open the same view on the site. Errors are {"ok": false, "error": {"code",
 "message"}}; the codes are invalid_params, not_found, too_large and unavailable.
 
@@ -396,7 +396,7 @@ def t_datasets(args, site):
         'notes': ['Genotypes: 0/0 ref, 1/0 het, 1/1 alt; the Imputed set has no missing calls, the High Quality set may.',
                   'Line names resolve by id (ZmG_B73), line name (B73), GRIN accession (PI 550473) or genotype id (ZmG:B73).',
                   'Gene records, sequences, expression, GO, QTL and literature live on the MaizeGDB MCP at ' + MAIZEGDB_MCP
-                  + '; use it to turn a gene name into a Zm00001eb id, then query Maize SNPToolbox by that id.'],
+                  + '; use it to turn a gene name into a Zm00001eb id, then query Maize SNPToolBox by that id.'],
         'links': links_for(site, snpversity=route('snpversity'), snpcurate=route('snpcurate'), snptrait=route('snptrait')),
     }
     if site: out['links']['site'] = site
@@ -888,7 +888,7 @@ def t_gwas(args, site):
     out = gwas_hits(r, study, trait, significant, limit)
     out.update({'region': ({k: r[k] for k in ('chrom', 'start', 'end', 'label', 'gene', 'flank') if k in r} if r else None),
                 'significant_only': significant, 'returned': min(limit, out['matched']),
-                'note': 'Positions are B73 v5. Significance uses each study\'s own SimpleM threshold; the GWAS panels (NAM, MAP) are not the Maize SNPToolbox lines.',
+                'note': 'Positions are B73 v5. Significance uses each study\'s own SimpleM threshold; the GWAS panels (NAM, MAP) are not the Maize SNPToolBox lines.',
                 'links': links_for(site, snpgwas=route('snpgwas', out['studies'][0]['id']) if len(out['studies']) == 1 else route('snpgwas'))})
     if r and r.get('gene'): out['links']['snpfunction'] = (site or '') + route('snpfunction', r['gene'])
     return out
