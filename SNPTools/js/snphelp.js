@@ -863,6 +863,6 @@ const SNPHelp = (function () {
   }
 
   if (typeof SNPToolBox!=='undefined') SNPToolBox.register('help', { render });
-  return { render, open, definitionsFor };
+  return { render, open, definitionsFor, injectCSS };   // injectCSS: the API and MCP page (snpapi.js) reuses the hp-* styles
 })();
 if (typeof window!=='undefined'){ window.SNPHelp = SNPHelp; window.openHelp = SNPHelp.open; }

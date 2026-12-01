@@ -26,6 +26,7 @@ const ICONS = {
   effect:'<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 4v16M13 4v16M3 9h18M3 14h18" stroke="currentColor" stroke-width="1.2" opacity=".6"/></svg>',
   map:'<svg viewBox="0 0 24 24" fill="none"><path d="M6 4l6 4 6-4 6 4v14l-6-4-6 4-6-4V4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 8v11M6 8v10M18 8v10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".5"/></svg>',
   gwas:'<svg viewBox="0 0 24 24" fill="none"><path d="M3 20h18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M3 9h18" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2" opacity=".55"/><circle cx="6" cy="16" r="1.3" fill="currentColor"/><circle cx="9" cy="13" r="1.3" fill="currentColor"/><circle cx="12" cy="6" r="1.6" fill="currentColor"/><circle cx="15" cy="14" r="1.3" fill="currentColor"/><circle cx="18" cy="10" r="1.3" fill="currentColor"/></svg>',
+  code:'<svg viewBox="0 0 24 24" fill="none"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.5 5l-3 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg>',
 };
 
 /* ================= TOOL REGISTRY ================= */
@@ -33,7 +34,7 @@ const GROUPS = [
   {label:'Visualization & Search', tools:['snpversity','snpgwas','snptrait']},
   {label:'Explore & Analyze', tools:['snpimpact','snpfunction','snpcurate', 'snpfold', 'snpgeo']},
   {label:'Compare & Relate', tools:['snpcompare','snptree']},
-  {label:'External plugin', tools:['paneffect']},
+  {label:'External plugin', tools:['paneffect','snpapi']},
   //{label:'Impute & Predict', tools:['snpimpute','snpfold']},
   //{label:'Collection', tools:['snpgermplasm']},
 ];
@@ -81,6 +82,9 @@ const TOOLS = {
     tag:'Predict missense variant effects on proteins',
     desc:'Visualize the predicted effect of every amino-acid substitution across a protein — in B73 and across the maize pan-genome — using ESM protein language-model scores, with Pfam domains and secondary structure for context.',
     feats:[['star','Every substitution','ESM scores for all 20 substitutions at each residue.'],['grid','B73 + pan-genome','Reference view plus natural variation across the pan-genome.'],['func','Domain context','Pfam domains and predicted secondary structure overlaid.']]},
+  snpapi:{name:'API and MCP', icon:'code', color:'#475569', cat:'External plugin',
+    tag:'Query the toolbox from your own code, or through an AI assistant',
+    desc:'Call the Maize SNPToolBox API, structured JSON over HTTP, from your own scripts and pipelines. The same endpoint is also an MCP server, so an AI assistant such as Claude can call it for you. Answers agree with the pages and carry permalinks back to them.'},
   snpimpute:{name:'SNPImpute', icon:'impute', color:'#0891b2', cat:'Impute & Predict',
     tag:'Impute sequence and function',
     desc:'Pan-genome–guided imputation that fills missing genotypes and predicts function across varying depths of sequencing.',
