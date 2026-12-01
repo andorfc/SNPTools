@@ -7,7 +7,7 @@
  *  GET  <site>/mcp.php   a short plain-text page: what the server is and how to connect.
  *  OPTIONS               CORS preflight (204).
  *
- *  Same transport as the MaizeGDB MCP (https://claude.maizegdb.org/mcp) so a client configured for
+ *  Same transport as the MaizeGDB MCP (https://beta.maizegdb.org/mcp) so a client configured for
  *  one connects to the other unchanged; the two are meant to be used together: MaizeGDB for gene
  *  records, names, sequences, expression, GO and literature, Maize SNPToolBox for the variants, lines,
  *  passport, traits and curated alleles of the GRIN-linked 2026 release.
@@ -421,7 +421,7 @@ final class SnpMcp {
          . "descriptors, a registry of published alleles (SNPCurate), genome-wide identity-by-state and published GWAS. "
          . "Coordinates are 1-based on B73 v5 (chr1..chr10). Start with snpmaize_datasets when unsure what a field means. "
          . "Genes are B73 v5 ids (Zm00001eb...); turn a gene name into an id with the MaizeGDB MCP (maizegdb_resolve, maizegdb_record) "
-         . "at " . 'https://claude.maizegdb.org/mcp' . ", then query here. Lines resolve by id, name or GRIN accession. "
+         . "at " . 'https://beta.maizegdb.org/mcp' . ", then query here. Lines resolve by id, name or GRIN accession. "
          . "Answers are capped (regions up to 250 kb, 500 rows, 100 lines); counts in an answer cover the whole window even when rows are cut. "
          . "Every answer carries `links`: permalinks that open the same view on the site; give them to the user. "
          . "Damage scores and tiers are predictions, not phenotypes; SNPCurate gold marks are the published causal changes. "
@@ -434,7 +434,7 @@ final class SnpMcp {
     return self::SERVER_TITLE . " " . self::VERSION . "\n\n"
       . "A Model Context Protocol server (JSON-RPC 2.0 over HTTP, stateless) for the Maize SNPToolBox.\n"
       . "Connect an MCP client to this URL (POST). Tools: " . implode(', ', $names) . ".\n\n"
-      . "Site: " . ($site ? $site : '(this host)') . "\nDocumentation: " . ($site ? $site : '') . "MCP.md\nCompanion server for gene records, names, sequences, expression, GO and literature: https://claude.maizegdb.org/mcp\n\n"
+      . "Site: " . ($site ? $site : '(this host)') . "\nDocumentation: " . ($site ? $site : '') . "MCP.md\nCompanion server for gene records, names, sequences, expression, GO and literature: https://beta.maizegdb.org/mcp\n\n"
       . "Try:  curl -s -X POST -H 'Content-Type: application/json' " . ($site ? $site . 'mcp.php' : 'mcp.php')
       . " -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}'\n";
   }

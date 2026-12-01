@@ -53,7 +53,7 @@ PASSPORT = ('id', 'label', 'strain', 'grin', 'genotypeId', 'run', 'namFounder', 
             'country', 'state', 'originType', 'improvement', 'pedigree', 'subpop', 'era', 'species', 'kernelType',
             'cobColor', 'kernelColor', 'nTraits')
 MAIZEGDB_GENE = 'https://www.maizegdb.org/gene_center/gene/'
-MAIZEGDB_MCP = 'https://claude.maizegdb.org/mcp'
+MAIZEGDB_MCP = 'https://beta.maizegdb.org/mcp'
 GRIN_SEARCH = 'https://npgsweb.ars-grin.gov/gringlobal/search?q='
 
 

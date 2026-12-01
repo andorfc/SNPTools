@@ -291,7 +291,7 @@ local server therefore clears day-old query VCFs from `vcf/`.
 ## 4b. The MCP server
 
 `mcp.php` at the site root is a Model Context Protocol server (JSON-RPC 2.0 over HTTP, stateless,
-the same transport as https://claude.maizegdb.org/mcp). It runs `tools/snpq.py` once per tool call
+the same transport as https://beta.maizegdb.org/mcp). It runs `tools/snpq.py` once per tool call
 (as processForm.php runs h5_to_vcf.py) with the same `PYTHON_PATH`. With the local server up:
 
     curl -s http://127.0.0.1:$(cat localdev/server.port)/mcp.php                       # what it is, how to connect

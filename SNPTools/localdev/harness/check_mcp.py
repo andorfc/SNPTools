@@ -93,7 +93,7 @@ S = Server()
 try:
     # ---------------- transport ----------------
     st, h, body = S.http('GET')
-    check(st == 200 and h.get('Content-Type', '').startswith('text/plain') and 'Maize SNPToolBox MCP server' in body and 'claude.maizegdb.org/mcp' in body,
+    check(st == 200 and h.get('Content-Type', '').startswith('text/plain') and 'Maize SNPToolBox MCP server' in body and 'beta.maizegdb.org/mcp' in body,
           f'GET: {st} {h.get("Content-Type")}, a plain-text page naming the companion server')
     st, h, body = S.http('GET', headers={'Accept': 'text/event-stream'})
     check(st == 405 and json.loads(body)['error']['code'] == -32600, f'GET for an event stream: {st} -32600 (no SSE stream)')
@@ -111,7 +111,7 @@ try:
     check(st == 200 and json.loads(body)['error']['code'] == -32601 and h.get('MCP-Protocol-Version') == '2025-06-18', f'unknown method: -32601, MCP-Protocol-Version header')
     st, r = S.rpc('initialize', {'protocolVersion': '2025-03-26', 'clientInfo': {'name': 'check_mcp', 'version': '1'}})
     res = r['result']
-    check(res['protocolVersion'] == '2025-03-26' and res['serverInfo']['name'] == 'snpmaize' and 'claude.maizegdb.org/mcp' in res['instructions']
+    check(res['protocolVersion'] == '2025-03-26' and res['serverInfo']['name'] == 'snpmaize' and 'beta.maizegdb.org/mcp' in res['instructions']
           and res['capabilities']['tools'] == {'listChanged': False},
           f"initialize: protocol {res['protocolVersion']}, server {res['serverInfo']['name']} {res['serverInfo']['version']}, instructions name the MaizeGDB MCP")
     st, r = S.rpc('initialize', {'protocolVersion': '1999-01-01'})

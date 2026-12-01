@@ -4,7 +4,7 @@
 LLM client (Claude, Claude Code, Cursor, any MCP client) can ask it about variants, lines, passport and
 trait data, curated alleles, identity-by-state and GWAS, and get answers that agree with the pages and
 carry permalinks back to them. It is built to work alongside the MaizeGDB MCP server
-(https://claude.maizegdb.org/mcp), which holds the gene records, names, sequences, expression, GO terms,
+(https://beta.maizegdb.org/mcp), which holds the gene records, names, sequences, expression, GO terms,
 QTL and literature: resolve a gene name there, query its variants here.
 
 ## Connecting
@@ -14,7 +14,7 @@ POST; `GET` answers a short plain-text page, or 405 when it asks for `text/event
 opens no event stream; `OPTIONS` answers CORS).
 
     claude mcp add --transport http snpmaize https://snpmaize.maizegdb.org/mcp.php
-    claude mcp add --transport http maizegdb https://claude.maizegdb.org/mcp
+    claude mcp add --transport http maizegdb https://beta.maizegdb.org/mcp
 
     curl -s -X POST -H 'Content-Type: application/json' https://snpmaize.maizegdb.org/mcp.php \
          -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
