@@ -1,4 +1,4 @@
-/* run_scenarios.js <siteRoot> <outDir> -- end-to-end checks of SNPTrait and SNPGeo
+/* run_scenarios.js <siteRoot> <outDir> -- end-to-end checks of Accession Explorer and SNPGeo
  * on the zmgrin2026_imp dataset (the only set offered in the initial release); writes results.json, map PNG/SVG renders
  * (the app's own geoBuildExportSVG() output, rasterised with resvg) and static
  * HTML snapshots of the rendered pages. */
@@ -78,12 +78,12 @@ async function until(site, expr, ms = 8000){
     R.store = JSON.parse(require('child_process').execFileSync(process.env.PYTHON_PATH || 'python3', ['-c',
       'import h5py,json,glob,os,sys\nr={}\nfor f in sorted(glob.glob(sys.argv[1]+"/hdf5/grin2026/zmgrin2026_chr*_impute.h5")):\n  h=h5py.File(f,"r"); r[os.path.basename(f).split("_")[1]]=int(h["POS"].shape[0]); h.close()\nprint(json.dumps(r))', ROOT]).toString());
   } catch (e) { R.store = {error: String(e.message || e).slice(0, 200)}; }
-  R.load = {registry: $('Object.keys(SNPTools.registry)'), nav: $('[...document.querySelectorAll("#nav .navitem")].map(b=>b.textContent.trim().replace(/\\s+/g," "))'),
+  R.load = {registry: $('Object.keys(SNPToolbox.registry)'), nav: $('[...document.querySelectorAll("#nav .navitem")].map(b=>b.textContent.trim().replace(/\\s+/g," "))'),
             datasets: $('Data.datasets().map(d=>d.id)'), zmgrinN: $('Data.accessionsFor("zmgrin2026_imp").length'),
             otherFamilies: $('Object.keys(window.SNP_CATALOG.families)'),
             defaultDataset: $('S.dataset')};   // initial release: zmgrin2026_imp only (MaizeGDB 2026 commented out)
 
-  /* ---------- SNPTrait ---------- */
+  /* ---------- Accession Explorer ---------- */
   $('S.dataset="zmgrin2026_imp"; go("snptrait")');
   const T = R.snptrait = {};
   T.header = $('document.querySelector("#page h2").textContent');
@@ -93,7 +93,7 @@ async function until(site, expr, ms = 8000){
   T.domGroups = $('[...document.querySelectorAll("#traitGrid .tg-head b")].map(b=>b.textContent)');
   T.domFacetBlocks = $('document.querySelectorAll("#traitFacets .facet-block").length');
   T.statusInitial = $('document.getElementById("traitStatus").textContent');
-  snapshot(site, 'snptrait_initial', 'SNPTrait - zmgrin2026_imp (initial)');
+  snapshot(site, 'snptrait_initial', 'Accession Explorer - zmgrin2026_imp (initial)');
   $('traitToggleFacet("subpop","SS",true); traitToggleFacet("inAmes282","yes",true); traitToggleFacet("kernelType","Dent",true)');
   T.filterSS_Ames_Dent = $('traitVisible().map(r=>r.id).sort()');
   T.domRowsFiltered = $('document.querySelectorAll("#traitGrid tbody tr").length');
@@ -118,17 +118,17 @@ async function until(site, expr, ms = 8000){
   T.rangeKWStatus = $('document.getElementById("traitStatus").textContent');
   $('traitToggleFacet("panel","Ames282",true)');
   T.rangeKW_Ames = $('traitVisible().length');
-  snapshot(site, 'snptrait_range', 'SNPTrait - 1000-kernel weight 250-300 g x MAP');
+  snapshot(site, 'snptrait_range', 'Accession Explorer - 1000-kernel weight 250-300 g x MAP');
   $('traitClearFacets(); traitToggleFacet("subpop","SS",true); traitToggleFacet("inAmes282","yes",true); traitToggleFacet("kernelType","Dent",true)');
   $('TRAIT.q=""; traitSelectVisible(true)');
   T.selectedAfterSelectVisible = $('TRAIT.selected.size');
   T.runbar = $('document.getElementById("traitRunbar").textContent.replace(/\\s+/g," ").trim()');
-  snapshot(site, 'snptrait_filtered', 'SNPTrait - SS x MAP x Dent');
+  snapshot(site, 'snptrait_filtered', 'Accession Explorer - SS x MAP x Dent');
   $('traitSendToVersity()'); await site.wait(300);
   T.handoff = {tool: $('S.tool'), selected: $('S.selected.size'), dataset: $('S.dataset')};
   /* the Send dialog, as in GWAS Explorer: replace pre-ticked; "add" keeps SNPVersity's
-     selection (here 5 lines SNPTrait has not selected, so add and replace differ) and adds
-     the SNPTrait lines to it */
+     selection (here 5 lines Accession Explorer has not selected, so add and replace differ) and adds
+     the Accession Explorer lines to it */
   $('go("snptrait"); S.selected=new Set(Data.accessionsFor("zmgrin2026_imp").map(a=>a.id).filter(id=>!TRAIT.selected.has(id)).slice(0,5)); traitRenderRunbar()');
   T.dialogBefore = {versity: $('[...S.selected].sort()'), trait: $('[...TRAIT.selected].sort()'),
                     button: $('[...document.querySelectorAll("#traitRunbar button")].map(b=>b.textContent.trim()).find(t=>/SNPVersity/.test(t))')};
@@ -138,7 +138,7 @@ async function until(site, expr, ms = 8000){
   $('document.getElementById("traitSendAdd").click()');
   T.dialog.afterAdd = {replace: $('document.getElementById("traitSendReplace").checked'), add: $('document.getElementById("traitSendAdd").checked'),
                        sendDisabled: $('document.getElementById("traitSendGo").disabled')};
-  snapshot(site, 'snptrait_send_dialog', 'SNPTrait - Send to SNPVersity (add to the current selection)');
+  snapshot(site, 'snptrait_send_dialog', 'Accession Explorer - Send to SNPVersity (add to the current selection)');
   $('document.getElementById("traitSendGo").click()'); await site.wait(300);
   T.handoffAdd = {tool: $('S.tool'), dialogClosed: $('!document.getElementById("traitSendDlg")'), selected: $('[...S.selected].sort()'),
                   banner: $('(document.getElementById("inboundBanner")||{}).textContent||""').replace(/\s+/g, ' ').trim().slice(0, 300)};
@@ -148,13 +148,13 @@ async function until(site, expr, ms = 8000){
   T.mgdb2026 = {groupBy: $('TRAIT.schema.groupBy'), facets: $('TRAIT.schema.facets.map(f=>f[0])'), rows: $('TRAIT.rows.length'), header: $('document.querySelector("#page h2").textContent')};
   */
 
-  /* ---------- SNPVersity step 3: quick picks, the SNPTrait drawer, a pasted list ----------
+  /* ---------- SNPVersity step 3: quick picks, the Accession Explorer drawer, a pasted list ----------
      Step 3 shows the selection (count, panel mix, chips) with one-click picks and a pasted or
-     uploaded list; "Browse & filter lines…" opens SNPTrait over the page on a draft of the
+     uploaded list; "Browse & filter lines…" opens Accession Explorer over the page on a draft of the
      selection (TraitDrawer). check_snptrait.py recomputes every expected set from the catalogue. */
   {
     const Q = R.step3 = {};
-    // the SNPTrait page's own selection, which the drawer must leave alone
+    // the Accession Explorer page's own selection, which the drawer must leave alone
     $('go("snptrait"); traitClearFacets(); TRAIT.q=""; TRAIT.onlySel=false; TRAIT.selected=new Set(["ZmG_B73"]); traitRenderTable()');
     Q.pageSel = $('[...TRAIT.selected]');
     $('S.selected=new Set(Data.defaultSelectionFor("zmgrin2026_imp")); go("snpversity")'); await site.wait(100);
@@ -169,14 +169,14 @@ async function until(site, expr, ms = 8000){
               say: $('document.getElementById("accSay").textContent').replace(/\s+/g, ' ').trim()};
     $('document.querySelector("#accSay .ho-undo").click()');
     Q.undo = $('[...S.selected].sort()');
-    // the drawer: SNPTrait on a draft of the selection; Apply writes it back
+    // the drawer: Accession Explorer on a draft of the selection; Apply writes it back
     $('openLineSelector()');
     Q.drawer = {open: $('!!document.querySelector("#traitDrawer .tdr")'), mode: $('TRAIT.mode'), draft: $('[...TRAIT.selected].sort()'),
                 facetBlocks: $('document.querySelectorAll("#traitDrawer .facet-block").length')};
     $('traitToggleFacet("subpop","SS",true); traitToggleFacet("inAmes282","yes",true); traitToggleFacet("kernelType","Dent",true); traitSelectVisible(true)');
     Q.drawer.visible = $('traitVisible().map(r=>r.id).sort()');
     Q.drawer.foot = $('document.getElementById("tdrFoot").textContent').replace(/\s+/g, ' ').trim();
-    snapshot(site, 'snpversity_drawer', 'SNPVersity - Browse & filter lines (SNPTrait drawer)');
+    snapshot(site, 'snpversity_drawer', 'SNPVersity - Browse & filter lines (Accession Explorer drawer)');
     $('document.getElementById("tdrApply").click()');
     Q.applied = {selected: $('[...S.selected].sort()'), closed: $('!document.getElementById("traitDrawer")'), mode: $('TRAIT.mode'),
                  say: $('document.getElementById("accSay").textContent').replace(/\s+/g, ' ').trim()};
@@ -196,7 +196,7 @@ async function until(site, expr, ms = 8000){
 
   /* ---------- the top bar's selection chip ----------
      SNPVersity's selection in every tool; it opens the same drawer. Outside SNPVersity, Apply
-     sets the selection and a toast offers Undo. On the SNPTrait page the page's nodes wait
+     sets the selection and a toast offers Undo. On the Accession Explorer page the page's nodes wait
      outside the document while the drawer (same element ids) is open. */
   {
     const C = R.chip = {};
@@ -292,10 +292,10 @@ async function until(site, expr, ms = 8000){
   await site.wait(100);
   await until(site, 'document.querySelector(\'button.gwx-chip[data-entry="tibbscortes2024_nam_tpbn_intcp"]\')');
   $('document.querySelector(\'button.gwx-chip[data-entry="tibbscortes2024_nam_tpbn_intcp"]\').click()');
-  await until(site, 'SNPTools.registry.snpgwas.activeEntryId()==="tibbscortes2024_nam_tpbn_intcp" && document.getElementById("gwxOpenSendBtn")', 20000);
-  W.entry = $('SNPTools.registry.snpgwas.activeEntryId()');
+  await until(site, 'SNPToolbox.registry.snpgwas.activeEntryId()==="tibbscortes2024_nam_tpbn_intcp" && document.getElementById("gwxOpenSendBtn")', 20000);
+  W.entry = $('SNPToolbox.registry.snpgwas.activeEntryId()');
   const openPopup = async () => {
-    $('SNPTools.registry.snpgwas.selectRegion(2, 4491424, 4499434)'); await site.wait(50);
+    $('SNPToolbox.registry.snpgwas.selectRegion(2, 4491424, 4499434)'); await site.wait(50);
     $('document.getElementById("gwxOpenSendBtn").click()'); await site.wait(50);
   };
   await openPopup();
@@ -354,8 +354,8 @@ async function until(site, expr, ms = 8000){
     $f('[...document.querySelectorAll(".gwx-trait-dd-opt")].find(b=>b.getAttribute("data-value")==="Tassel Branch Number").click()');
     await u('document.querySelector(\'button.gwx-chip[data-entry="tibbscortes2024_nam_tpbn_intcp"]\')');
     $f('document.querySelector(\'button.gwx-chip[data-entry="tibbscortes2024_nam_tpbn_intcp"]\').click()');
-    await u('SNPTools.registry.snpgwas.activeEntryId()==="tibbscortes2024_nam_tpbn_intcp" && document.getElementById("gwxOpenSendBtn")');
-    $f('SNPTools.registry.snpgwas.selectRegion(2, 4491424, 4499434)'); await f.wait(50);
+    await u('SNPToolbox.registry.snpgwas.activeEntryId()==="tibbscortes2024_nam_tpbn_intcp" && document.getElementById("gwxOpenSendBtn")');
+    $f('SNPToolbox.registry.snpgwas.selectRegion(2, 4491424, 4499434)'); await f.wait(50);
     $f('document.getElementById("gwxOpenSendBtn").click()'); await f.wait(50);
     F.popupDefault = {value: $f('document.getElementById("gwxSendDataset").value'), replace: $f('document.getElementById("gwxSendAccReplaceChk").checked'),
                       map: $f('document.getElementById("gwxSendMap").textContent'),
@@ -520,13 +520,13 @@ async function until(site, expr, ms = 8000){
     const s6 = await openSite(ROOT); const $r = s6.$eval;
     const F = R.fixes = {};
     const php = name => s6.log.filter(x => x.url === name).length;
-    // (a) SNPTrait "Random %" with no line visible: no error, selection untouched
+    // (a) Accession Explorer "Random %" with no line visible: no error, selection untouched
     $r('S.dataset="zmgrin2026_imp"; go("snptrait"); TRAIT.selected=new Set(["ZmG_B73"]); TRAIT.q="no-line-matches-this"; traitRenderTable()');
     F.traitRandomEmpty = $r(`(()=>{ let threw=null; try{ traitRandom(.05); }catch(e){ threw=String(e.message||e); }
       return {visible:traitVisible().length, threw, selected:[...TRAIT.selected]}; })()`);
     $r('TRAIT.q=""; TRAIT.selected=new Set(); traitRenderTable()');
     F.traitRandom10 = $r('(()=>{ traitRandom(.10); return {visible:traitVisible().length, selected:TRAIT.selected.size}; })()');
-    // (b) randomSample (Random % in SNPTrait and SNPVersity): k distinct ids, flat over catalogue order
+    // (b) randomSample (Random % in Accession Explorer and SNPVersity): k distinct ids, flat over catalogue order
     F.sample = $r(`(()=>{ const ids=Data.accessionsFor("zmgrin2026_imp").map(a=>a.id), N=ids.length, k=Math.ceil(N*.05), T=3000;
       const pos=new Map(ids.map((id,i)=>[id,i])), c=new Array(N).fill(0); let distinct=true;
       for(let t=0;t<T;t++){ const x=randomSample(ids,k); if(new Set(x).size!==k) distinct=false; x.forEach(id=>c[pos.get(id)]++); }
@@ -785,7 +785,7 @@ async function until(site, expr, ms = 8000){
     finally { delete process.env.SNPTOOLS_SITEQC; }
   }
 
-  /* ---------- line QC (js/zmgrin.lineqc.js): SNPTrait's Sample heterozygosity facet, its exports,
+  /* ---------- line QC (js/zmgrin.lineqc.js): Accession Explorer's Sample heterozygosity facet, its exports,
      the hand-off of the heterozygous samples, and the "het" marker in SNPVersity's header cells and
      selected-line chips and in SNPFunction's carrier chips; then the same page without the file
      (a temporary root of symlinks that leaves it out): no facet, no marker, no error. ---------- */
@@ -1134,8 +1134,8 @@ async function until(site, expr, ms = 8000){
     $p(`location.hash='#nosuchtool'`); await s16.wait(200);
     P.unknown = $p(`({tool:S.tool, hash:location.hash})`);
     $p(`location.hash='#snpgwas/tibbscortes2024_nam_asi_intcp'`);
-    for (let i = 0; i < 50; i++){ await s16.wait(200); if ($p(`SNPTools.registry.snpgwas.activeEntryId()==='tibbscortes2024_nam_asi_intcp' && location.hash.indexOf('/')>0`)) break; }
-    P.gwas = $p(`({tool:S.tool, active:SNPTools.registry.snpgwas.activeEntryId(), hash:location.hash, title:document.title})`);
+    for (let i = 0; i < 50; i++){ await s16.wait(200); if ($p(`SNPToolbox.registry.snpgwas.activeEntryId()==='tibbscortes2024_nam_asi_intcp' && location.hash.indexOf('/')>0`)) break; }
+    P.gwas = $p(`({tool:S.tool, active:SNPToolbox.registry.snpgwas.activeEntryId(), hash:location.hash, title:document.title})`);
     P.errors = s16.errors.filter(e => !/favicon/.test(e));
     s16.window.close(); }
 

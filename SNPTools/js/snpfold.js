@@ -2323,5 +2323,5 @@
 
   window.addEventListener('resize', ()=>{ if(FD.viewer) try{ FD.viewer.resize(); }catch(e){} });
 
-  SNPTools.register('snpfold', { render });
+  SNPToolbox.register('snpfold', { render });
 })();

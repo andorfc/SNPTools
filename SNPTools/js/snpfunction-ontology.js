@@ -19,7 +19,7 @@
  *  Differences from the MaizeGDB file: the two views sit behind a switch
  *  instead of one long column, the four tiles count GO and pathways only,
  *  and every MaizeGDB link the API sends relative is made absolute and
- *  opens in a new tab, so following one never drops the SNPTools session.
+ *  opens in a new tab, so following one never drops the SNPToolbox session.
  *
  *  Data: GET <base>/api/v1/records/gene/<id>?fields=function, the same
  *  payload the MaizeGDB page draws. The API sends
@@ -42,7 +42,7 @@
      www.maizegdb.org has no /api/v1 until the new site goes live there,
      and then this default should move to it. Override before this
      script loads: window.SNPTOOLS_MAIZEGDB_BASE = 'https://…' ('' = the
-     page's own origin, once SNPTools is served from a MaizeGDB host). */
+     page's own origin, once SNPToolbox is served from a MaizeGDB host). */
   var BASE = (typeof window.SNPTOOLS_MAIZEGDB_BASE === 'string')
     ? window.SNPTOOLS_MAIZEGDB_BASE.replace(/\/+$/, '')
     : 'https://beta.maizegdb.org';
@@ -80,7 +80,7 @@
   /* One request per gene, kept for the session. A 404 is an answer
      ("MaizeGDB has no such gene"), not a failure; anything else that is
      not a 200 with a function section rejects, and the caller falls back
-     to SNPTools' own annotation file. */
+     to SNPToolbox's own annotation file. */
   function fetchFunction(gene) {
     var key = String(gene || '').trim();
     if (!key) { return Promise.reject(new Error('no gene')); }
@@ -152,7 +152,7 @@
     var t = null;
     return function () { clearTimeout(t); t = setTimeout(fn, ms); };
   }
-  /* MaizeGDB links that leave SNPTools: absolute, new tab. */
+  /* MaizeGDB links that leave SNPToolbox: absolute, new tab. */
   /* a link from the API payload: only an http(s) or site-relative URL becomes an href; anything
      else (another scheme, an empty value) is shown as text */
   function outLink(href, label, title, cls) {

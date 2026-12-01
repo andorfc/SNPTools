@@ -7,7 +7,7 @@
  *  downloads (CSV distance matrix, PHYLIP, PNG, SVG).
  *
  *  Hand-off: S.matrixInput = {rows, accs, chr, start, end, dataset, ...}
- *  (falls back to S.treeInput). Depends on core.js (SNPTools,S,go,ICONS).
+ *  (falls back to S.treeInput). Depends on core.js (SNPToolbox,S,go,ICONS).
  * ===================================================================== */
 const SNPMatrix = (function () {
 
@@ -262,7 +262,7 @@ const SNPMatrix = (function () {
     document.head.appendChild(s);
   }
 
-  if (typeof SNPTools!=='undefined') SNPTools.register('snpmatrix', { render });
+  if (typeof SNPToolbox!=='undefined') SNPToolbox.register('snpmatrix', { render });
   return { render, set, force, download, toTree, ibsMatrix, clusterOrder, _ST:ST };
 })();
 if (typeof window!=='undefined') window.SNPMatrix = SNPMatrix;

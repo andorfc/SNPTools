@@ -1,5 +1,5 @@
 /* =====================================================================
- *  snphelp.js — Help & FAQ page for the SNPMaize suite (the SNPTools code base).
+ *  snphelp.js — Help & FAQ page for the Maize SNPToolbox.
  *
  *  Registers itself as the 'help' tool so the router can reach it, and
  *  exposes openHelp() for the MaizeGDB masthead link (which doesn't want
@@ -7,7 +7,7 @@
  *  suite and every dataset defined in data.js, plus a scores/annotations
  *  glossary and a short FAQ.
  *
- *  Depends on core.js (SNPTools, S, go, ICONS, renderNav) and — for the
+ *  Depends on core.js (SNPToolbox, S, go, ICONS, renderNav) and — for the
  *  live dataset table — data.js (Data.datasets). Degrades gracefully if
  *  Data isn't present.
  * ===================================================================== */
@@ -18,7 +18,7 @@ const SNPHelp = (function () {
   const PAGES = [
     { id:'snpversity', name:'SNPVersity', icon:'dna', color:'#2563eb', status:LIVE,
       tag:'Build a variant view across accessions',
-      what:'The front door of the suite and the starting point for most work. Choose a dataset, type a genomic interval (or a B73 v5 gene model ID), and pick the accessions you want: a quick pick (a panel, a random sample), a pasted list (IDs, line names or GRIN accessions), or Browse & filter, which opens SNPTrait over the page to filter by panel, origin, subpopulation and GRIN traits and applies the result. SNPVersity queries the variant store and returns a color-coded genotype table plus a downloadable VCF — allele states, predicted effects, and DNA/protein language-model scores included. Each row carries its Site QC class, with a Site QC filter above the table; a curated allele (see SNPCurate) has its mark beside the position and its site and annotation cells shaded light gold, and the curated alleles of the interval are named above the table. The gene models of the region link to their MaizeGDB gene pages, and a line whose sample is heterozygous is marked het.',
+      what:'The front door of the suite and the starting point for most work. Choose a dataset, type a genomic interval (or a B73 v5 gene model ID), and pick the accessions you want: a quick pick (a panel, a random sample), a pasted list (IDs, line names or GRIN accessions), or Browse & filter, which opens Accession Explorer over the page to filter by panel, origin, subpopulation and GRIN traits and applies the result. SNPVersity queries the variant store and returns a color-coded genotype table plus a downloadable VCF — allele states, predicted effects, and DNA/protein language-model scores included. Each row carries its Site QC class, with a Site QC filter above the table; a curated allele (see SNPCurate) has its mark beside the position and its site and annotation cells shaded light gold, and the curated alleles of the interval are named above the table. The gene models of the region link to their MaizeGDB gene pages, and a line whose sample is heterozygous is marked het.',
       give:'A dataset, a region or gene, and a set of accessions.',
       get:'A genotype table and a VCF. From here, "Send selection to…" hands the same result to any other tool; SNPImpact, SNPCompare and SNPTree also offer it on their empty page (Load data from SNPVersity).' },
     { id:'snpgwas', name:'GWAS Explorer', icon:'gwas', color:'#cf8a12', status:LIVE,
@@ -26,11 +26,16 @@ const SNPHelp = (function () {
       what:'Interactive Manhattan plots of curated published GWAS results from accessions included in SNPVersity. Pick a trait or trait type (Plant Architecture, Yield Component, Flowering Time), publication, or population to explore. Pan and zoom the canvas plot across all 10 chromosomes, jump to a chromosome or search by SNP ID or coordinate range, and toggle between the study’s published significance threshold and your own custom threshold. Drag-select a peak to open a sortable table of its SNPs, filterable to significant-only, and hand the region and/or the accessions off to SNPVersity. Download all or selected results with P<0.001.',
       give:'A trait, population, and publication result to view, or arrive with none selected and browse available results.',
       get:'An interactive Manhattan plot, results downloads, a sortable per-region SNP table, and a hand-off of the selected region and/or NAM accessions to SNPVersity.' },
-    { id:'snptrait', name:'SNPTrait', icon:'leaf', color:'#1f8a4c', status:LIVE,
-      tag:'Select lines by passport and trait metadata',
-      what:'A line selector for datasets with germplasm metadata — on maize, the 933 lines of the GRIN-linked 2026 release (v1.4; all 26 NAM parents) (NAM, MAP, WiDiv and other GRIN accessions). Lines are grouped by primary panel and can be filtered with facets built from GRIN passport and evaluation data: panel membership, Grzybowski et al. (2023) subpopulation, country and state of origin, improvement status and era, kernel type and colour, cob colour, Stewart’s wilt score, and sample heterozygosity (Inbred, Elevated heterozygosity, Heterozygous sample). The sidebar has three parts: line details, GRIN phenotypes and published phenotypes. Every categorical GRIN phenotype (aleurone colour, disease and insect scores, ear shape, …) has its own collapsible checkbox section, A–Z. Continuous phenotypes are filtered by a min–max range from two drop-downs: continuous GRIN phenotypes (per-accession means of GRIN evaluation records, such as 1000-kernel weight, plant height, GDU to silk and ear length) and continuous published phenotypes (stalk-trait BLUPs from a published study, not GRIN). The Add/Remove Columns button adds any line detail or GRIN phenotype to the table, and Download table saves it. Datasets without metadata show their project grouping only. Tick several values in one filter section to keep lines with any of them (OR); different sections combine (AND), and an unticked value shows +n, the lines it would add.',
-      give:'A dataset, then facet choices, a text search (name, GRIN accession, pedigree, state, subpopulation) and optional trait ranges.',
-      get:'A selection you can export (CSV/JSON, including the trait columns and each line’s sample heterozygosity) or send to SNPVersity, choosing to replace its current accession list or add to it.' },
+    { id:'snptrait', name:'Accession Explorer', icon:'leaf', color:'#1f8a4c', status:LIVE,
+      tag:'Explore and select maize lines by passport and trait data',
+      what:'Explore and select accessions by their metadata and trait data. It holds the 933 lines of the GRIN-linked 2026 release (v1.4): the 26 NAM parents, the MAP and WiDiv populations, and other GRIN accessions. The sidebar has three sections:',
+      whatList:[
+        ['Line details', 'panel membership, Grzybowski et al. (2023) subpopulation, country and state of origin, GRIN improvement status, origin type and era, and sample heterozygosity (Inbred, Elevated heterozygosity, Heterozygous sample).'],
+        ['GRIN phenotypes', 'checkboxes for categorical traits including kernel type and colour, cob colour, Stewart’s wilt, disease and insect scores, etc.; and min–max range filters for continuous traits (1000-kernel weight, plant height, GDU to silk, etc.). *Note*: GRIN phenotype scoring was conducted across multiple environments and, in many cases, a given accession is measured only once. Therefore, traits with strong environmental or genotype-by-environment components are not expected to be directly comparable and are intended only for a general overview.'],
+        ['Published phenotypes', 'categorical and continuous traits as above, curated from published papers.'],
+      ],
+      give:'A dataset, then filter choices, a text search (ID, name, GRIN accession, pedigree, country, state, subpopulation, genotype ID) and/or optional trait ranges.',
+      get:'A table you can download, choosing the rows (the selected accessions, the current filter results or all accessions), the columns (the ones shown or every column available, optionally with n, SD, min and max beside each GRIN trait mean) and the format (CSV, TSV or JSON). The selection can also be sent to SNPVersity, replacing its current accession list or adding to it.' },
     { id:'snpimpact', name:'SNPImpact', icon:'star', color:'#7c3aed', status:LIVE,
       tag:'Rank candidate variants',
       what:'Prioritizes the variants in a region regardless of which accessions you picked. It orders them by a composite AI score (the mean of the standardized PlantCAD1, PlantCAD2 DNA-model and ESM1, ESM2 protein-model scores) with the predicted consequence and Pfam domain annotation, so likely causal changes rise to the top; a variant’s detail shows the composite’s percentile among the release’s missense sites. Filter by consequence, priority, score, domain, or Site QC, and flag a shortlist. Variants at flagged sites (het only, het excess) and sites with no carrier are hidden by default; a note above the table counts them, and the Site QC filter shows them. A curated allele is never hidden and carries its SNPCurate mark.',
@@ -93,7 +98,7 @@ const SNPHelp = (function () {
     ['Score colours', 'Score cells are coloured on one range in every tool: dark red (damaging) through pale yellow to dark blue (tolerated), with no green, a scale that stays readable with red-green colour blindness.' + (typeof SCORE_NEUTRAL_BAND === 'undefined' || SCORE_NEUTRAL_BAND > 0 ? ' Scores from −1 to +1 are near neutral and shown light grey, a band within the scale.' : '') + ' The one-pass PlantCAD2 score runs lower than the 512-bp score that range was set for, so it is coloured like the 512-bp score at the same percentile of the release: a cell\u2019s colour shows how unusual the score is, as before. The number in the cell is the score itself.'],
     ['ESM score', 'A protein language-model prediction of the effect of an amino-acid change. The GRIN-linked 2026 dataset carries ESM1, ESM2, ESM3 and ESM-C for missense sites.'],
     ['MAF', 'Minor allele frequency, the frequency of the less common allele. SNPVersity can filter a region by a minimum MAF.'],
-    ['Sample heterozygosity', 'The share of clean sites where a line is heterozygous. A clean site passes Site QC and has at least 3 homozygous carriers (16,463,157 sites). Inbred lines are near 0.8% (the median is 0.78%). A line above 5% is a Heterozygous sample (20 lines, marked het in SNPVersity and SNPFunction); above 2% it has Elevated heterozygosity (26 lines); the other 887 are Inbred. SNPTrait filters by it.'],
+    ['Sample heterozygosity', 'The share of clean sites where a line is heterozygous. A clean site passes Site QC and has at least 3 homozygous carriers (16,463,157 sites). Inbred lines are near 0.8% (the median is 0.78%). A line above 5% is a Heterozygous sample (20 lines, marked het in SNPVersity and SNPFunction); above 2% it has Elevated heterozygosity (26 lines); the other 887 are Inbred. Accession Explorer filters by it.'],
     ['Site QC', 'Each site of the GRIN-linked 2026 release is classed from its heterozygous (het) and homozygous (hom) carriers among all 933 lines, first match wins: No carrier (no line carries the allele), Het only (no line is homozygous), Het excess (more het than hom carriers), Het elevated (het carriers are a quarter or more of all carriers), Pass (the rest). The lines are inbreds, so het-dominated sites usually mean reads from another copy of the sequence map there. Flagged means het only or het excess; usable means pass or het elevated. Of the release\u2019s 46,054,265 sites, 18,177,811 pass, 3,756,376 are het elevated, 14,354,590 het excess, 4,752,396 het only, and 5,013,092 have no carrier. Defaults: SNPVersity and SNPGeo show every site with its class; SNPImpact, SNPFunction and SNPFold hide flagged and no-carrier sites (each has a control to show them); SNPTree and SNPCompare (region scope) use usable sites only, with a switch to all sites. Downloaded VCFs keep every site, with NHET, NHOM and SITEQC in INFO.'],
     ['Curated allele marks', 'SNPCurate records the variants published for maize genes. A gold star (★) marks a published causal change that is a site in this release; a silver star (★), a published variant, marker or lead SNP that is a site here, whose causality is not established; a white circle (○), a published variant that is not in this marker set. Click a mark to open the variant’s record in SNPCurate.'],
     ['Reference lines', 'For an allele, the lines homozygous for the reference allele: the panel minus the carriers and the lines with a missing call. SNPFunction and SNPFold send them to SNPVersity beside the carriers.'],
@@ -119,7 +124,7 @@ const SNPHelp = (function () {
       ['Gene model', 'The B73 v5 identifier and annotated exon, intron, CDS, and transcript structure assigned to a gene.'],
       ['Consequence / Effect', 'The predicted molecular result of a variant, such as synonymous, missense, splice-site, frameshift, stop gained, or intronic.'],
       ['Impact', 'A broad severity class assigned from the consequence: HIGH, MODERATE, LOW, or MODIFIER.'],
-      ['Priority', 'The SNPMaize ranking tier (TOP, HIGH, MODERATE, or LOW). A loss-of-function or splice-site change is TOP; a missense or in-frame change takes the tier of its composite AI score (TOP at or below the 5th percentile of the release’s missense sites, HIGH the 25th, MODERATE the 80th, LOW above); a variant with no score keeps its SnpEff level.'],
+      ['Priority', 'The Maize SNPToolbox ranking tier (TOP, HIGH, MODERATE, or LOW). A loss-of-function or splice-site change is TOP; a missense or in-frame change takes the tier of its composite AI score (TOP at or below the 5th percentile of the release’s missense sites, HIGH the 25th, MODERATE the 80th, LOW above); a variant with no score keeps its SnpEff level.'],
       ['Domain', 'A Pfam-annotated protein domain overlapping the affected residue; — means the residue is outside every domain.'],
       ['Het', 'Heterozygous: the accession carries one reference and one alternate allele, usually displayed as 0/1 or 1/0.'],
       ['Hom', 'Alternate homozygous: the accession carries two alternate alleles, displayed as 1/1.'],
@@ -128,7 +133,7 @@ const SNPHelp = (function () {
       ['MAF', 'Minor-allele frequency: the frequency of the less common allele, constrained to 0–0.5.'],
       ['Carrier', 'An accession with at least one copy of the alternate allele.'],
       ['Co-called sites', 'Sites where both accessions in a pair have non-missing genotype calls.'],
-      ['B73 RefGen v5', 'The maize reference assembly used for coordinates, REF alleles, gene models, and annotations throughout SNPMaize.'],
+      ['B73 RefGen v5', 'The maize reference assembly used for coordinates, REF alleles, gene models, and annotations throughout Maize SNPToolbox.'],
       ['Site QC', 'The class of a site from its heterozygous and homozygous carriers among all lines of the release: Pass, Het elevated, Het excess, Het only, or No carrier (see Scores & annotations).'],
       ['Usable / flagged site', 'Usable: Site QC Pass or Het elevated. Flagged: Het only or Het excess. A site with no carrier is neither.'],
       ['het (line mark)', 'Beside a line: its sample is heterozygous at more than 5% of clean sites (a Heterozygous sample); hover it for the share. Inbred lines are near 0.8%.'],
@@ -187,7 +192,7 @@ const SNPHelp = (function () {
       ['Bonferroni', 'A multiple-testing correction using α divided by the total marker count, more conservative than SimpleM.'],
       ['α (alpha)', 'The genome-wide false-positive rate used to compute a significance threshold.'],
     ]},
-    { tool:'SNPTrait', color:'#1f8a4c', items:[
+    { tool:'Accession Explorer', color:'#1f8a4c', items:[
       ['Sample heterozygosity', 'A facet from the line’s share of clean sites that are heterozygous: Inbred, Elevated heterozygosity (above 2%), or Heterozygous sample (above 5%).'],
       ['sampleQC / hetShare', 'Export columns: the sample heterozygosity class, and the heterozygous share of clean sites (0 to 1).'],
       ['+n', 'Beside an unticked value: the lines ticking it would add to the selection.'],
@@ -225,7 +230,7 @@ const SNPHelp = (function () {
       ['PlantCAD1 / PlantCAD2', 'DNA language-model score for the allele; PlantCAD2 is the one-pass long-context score (the CSV export also has the 512-bp score).'],
       ['Evo2', 'Evo2 DNA language-model score for the allele (every SNP), with ESM-C beside the ESM scores; empty where the store has no score yet.'],
       ['ESM / ESM2 / ESM3', 'Protein language-model score for the resulting amino-acid change.'],
-      ['Priority', 'Integrated SNPMaize evidence tier for the allele.'],
+      ['Priority', 'Integrated Maize SNPToolbox evidence tier for the allele.'],
       ['Site QC', 'The class of the allele’s site from its heterozygous and homozygous carriers across the panel.'],
       ['Het', 'Number of accessions carrying the allele heterozygously.'],
       ['Hom', 'Number of accessions carrying the allele as alternate homozygous.'],
@@ -259,7 +264,7 @@ const SNPHelp = (function () {
       ['Send to SNPGeo', 'In a record: maps the site across all lines of the chosen set in SNPGeo.'],
       ['Carriers (het / hom)', 'Heterozygous / homozygous carriers among the release lines.'],
       ['Site QC', 'The class of the site from its heterozygous and homozygous carriers.'],
-      ['Priority', 'The SNPMaize priority of the change, as SNPImpact computes it, with the composite AI score (z, how many of the four scores it averages, and its percentile among the release’s missense sites).'],
+      ['Priority', 'The Maize SNPToolbox priority of the change, as SNPImpact computes it, with the composite AI score (z, how many of the four scores it averages, and its percentile among the release’s missense sites).'],
       ['Favorable allele', 'Which allele a breeder wants, as the publication reads it: Alternate, Reference (B73\u2019s allele), Depends (on the market class, latitude or goal; the note beside it says what on), or a dash when the publication gives no direction or the alleles are not given.'],
       ['B73', 'B73\u2019s genotype at the site: Ref (homozygous for the reference allele, which is B73\u2019s own sequence at every site of this release), Het or Alt.'],
       ['Your lines', 'The allele passport of a set of lines: paste accession ids, line names or GRIN numbers, take the SNPVersity selection or the NAM founders, and read each line\u2019s genotype at every genotyped allele of the registry (H homozygous alternate, h heterozygous, \u00b7 reference, ? missing), coloured green where the line is homozygous for the favorable allele (pale green when heterozygous) and amber where it is homozygous for the alternate allele at an allele whose favorable allele is the reference, depends on the goal or is not known, with a count of favorable alleles per line. Nothing is queried: the genotypes come from the registry\u2019s carrier lists. Download the matrix as TSV, make the lines the SNPVersity selection, or click a column to select that allele\u2019s carriers. The address bar carries the lines (#snpcurate?lines=\u2026), so the passport can be shared.'],
@@ -372,8 +377,8 @@ const SNPHelp = (function () {
     ['Is there a limit on how many accessions I can compare?',
      'SNPTree and SNPCompare warn before a long computation — the cost grows with variants × accessions², so a large region with many accessions is what gets slow. You can build anyway. Sending a result to those tools is blocked outright only when it would be certain to crash the tab. SNPImpact renders up to 1,500 variants at a time.'],
     ['What can I download?',
-     'A VCF from SNPVersity; a CSV distance matrix and PNG from SNPCompare’s Distance matrix view; Newick, MEGA, and PHYLIP trees from SNPTree. A genome-wide significant-SNP CSV, or a CSV of a selected region, from GWAS Explorer. Comparison and impact tables can be exported from their own pages, and SNPTrait exports its selection as CSV or JSON. The VCF of the GRIN-linked 2026 release keeps every site, with NHET, NHOM and SITEQC in INFO, whatever the tools hide.'],
-    ['Where do the SNPTrait and SNPGeo metadata come from?',
+     'A VCF from SNPVersity; a CSV distance matrix and PNG from SNPCompare’s Distance matrix view; Newick, MEGA, and PHYLIP trees from SNPTree. A genome-wide significant-SNP CSV, or a CSV of a selected region, from GWAS Explorer. Comparison and impact tables can be exported from their own pages, and Accession Explorer exports its selection as CSV or JSON. The VCF of the GRIN-linked 2026 release keeps every site, with NHET, NHOM and SITEQC in INFO, whatever the tools hide.'],
+    ['Where do the Accession Explorer and SNPGeo metadata come from?',
      'For the MaizeGDB GRIN-linked 2026 dataset, from the USDA-ARS GRIN-Global passport and evaluation records of each line\u2019s accession, joined to the Grzybowski et al. (2023) sample names. Origin is the GRIN country and state of origin (developed, donated or collected); no coordinates are inferred. Trait values are per-accession means (numeric) or modes (coded) over the GRIN observations. Base maps: Natural Earth (public domain).'],
     ['Why does SNPGeo warn that carrier percentages understate frequencies?',
      'The carrier percentage for a country is over every line of the dataset known from it. If only some of those lines were genotyped (a partial SNPVersity selection), the rest count as non-carriers. Use the gene search, which queries every line, or the allele-composition and allele-frequency modes, which use only the called lines.'],
@@ -382,9 +387,9 @@ const SNPHelp = (function () {
     ['What do the gold, silver and white marks mean?',
      'They are SNPCurate marks on published variants: gold (★) a published causal change that is a site in this release, silver (★) a published variant, marker or lead SNP that is a site here but whose causality is not established, white (○, a circle) a published variant that is not in this marker set. Only variants a publication names are marked. In SNPVersity a curated row is also shaded, light gold for gold and light grey for silver. Click a mark to open the variant’s record in SNPCurate.'],
     ['Why is a line marked het?',
-     'Its sample is heterozygous at more than 5% of clean sites, where inbred lines are near 0.8%, which can mean residual heterozygosity, an outcross or a mixed sample. Read its calls with care. 20 lines of the release are marked; SNPTrait’s Sample heterozygosity facet selects or excludes them.'],
+     'Its sample is heterozygous at more than 5% of clean sites, where inbred lines are near 0.8%, which can mean residual heterozygosity, an outcross or a mixed sample. Read its calls with care. 20 lines of the release are marked; Accession Explorer’s Sample heterozygosity facet selects or excludes them.'],
     ['Which tools are ready to use now?',
-     'SNPVersity, GWAS Explorer, SNPTrait, SNPImpact, SNPFunction, SNPCurate, SNPFold, SNPGeo, SNPCompare, SNPTree, and PanEffect are live. SNPTrait and SNPGeo currently have metadata for the MaizeGDB GRIN-linked 2026 dataset only. SNPImpute, SNPDensity, and SNPGermplasm are on the roadmap.'],
+     'SNPVersity, GWAS Explorer, Accession Explorer, SNPImpact, SNPFunction, SNPCurate, SNPFold, SNPGeo, SNPCompare, SNPTree, and PanEffect are live. Accession Explorer and SNPGeo currently have metadata for the MaizeGDB GRIN-linked 2026 dataset only. SNPImpute, SNPDensity, and SNPGermplasm are on the roadmap.'],
   ];
 
   /* ---- what's new (the changes of October 2026) ---- */
@@ -395,16 +400,16 @@ const SNPHelp = (function () {
     ['Permalinks', 'The address bar follows what is on screen, so a link opens it again: #snpcurate/SC0003 opens that record; #snpfunction/<gene>, #snpfold/<gene>, #snpgeo/<gene> and #paneffect/<gene> open that gene; #snpgwas/<dataset> opens that GWAS dataset; #snpversity?ds=zmgrin2026_imp&chr=chr6&start=115183121&end=115185121 runs that region with the current selection. Back returns to the previous tool or record, and the tab is titled after the tool and the thing it shows.'],
     ['High Quality set', 'The GRIN-linked 2026 release is offered as two sets: Imputed (all 46,054,265 sites) and High Quality (27,787,101 sites: the sites with a carrier, less the common ones whose maxR² is below 0.2). Every tool works on either; they share their 933 lines, so a selection carries over when you switch. Genome-wide IBS in SNPCompare and SNPTree is precomputed on the Imputed set\u2019s sites.'],
     ['Min. maxR²', 'SNPVersity\u2019s table has a Min. maxR² filter beside Min. MAF: it hides the sites whose maxR² is below the value, and those without one.'],
-    ['SNPMaize', 'SNPTools is now SNPMaize: a SNP toolkit to explore variant diversity across maize germplasm.'],
+    ['Maize SNPToolbox', 'SNPTools and SNPMaize are now the Maize SNPToolbox: a SNP toolkit to explore variant diversity across maize germplasm.'],
     ['Site QC', 'Every site of the GRIN-linked 2026 release is classed from its heterozygous and homozygous carriers (Pass, Het elevated, Het excess, Het only, No carrier). SNPVersity and SNPGeo show the class on every site; SNPImpact, SNPFunction and SNPFold hide flagged and no-carrier sites by default; SNPTree and SNPCompare compute distances from usable sites, with a switch to all sites. Downloaded VCFs carry NHET, NHOM and SITEQC.'],
-    ['Sample heterozygosity', 'Each line is classed Inbred, Elevated heterozygosity or Heterozygous sample from its share of heterozygous clean sites. SNPTrait filters by it and exports it; the 20 heterozygous samples are marked het in SNPVersity and SNPFunction.'],
+    ['Sample heterozygosity', 'Each line is classed Inbred, Elevated heterozygosity or Heterozygous sample from its share of heterozygous clean sites. Accession Explorer filters by it and exports it; the 20 heterozygous samples are marked het in SNPVersity and SNPFunction.'],
     ['SNPCurate', 'A new registry of the variants published for maize genes and what this release shows of them. Its gold, silver and white marks appear in SNPVersity (where a curated row is shaded), SNPImpact, SNPFunction, SNPFold and SNPGeo.'],
     ['Reference lines', 'SNPFunction and SNPFold can send the lines homozygous for the reference allele to SNPVersity, beside the homozygous, heterozygous and all carriers.'],
     ['Load data from SNPVersity', 'SNPImpact, SNPCompare and SNPTree offer the current SNPVersity result on their empty page, in one click.'],
     ['SNPCompare', 'A GRIN accession column gives each line’s PI, Ames or NSL number.'],
     ['Evo2', 'The Evo2 7B DNA language-model score (a log-likelihood ratio with 256-bp left context) is on every SNP of the GRIN-linked 2026 release, beside PlantCAD1 and PlantCAD2, in every tool.'],
     ['SNPVersity table', 'maxR² is shown to two decimals, the PlantCAD columns are as narrow as the other scores, and the gene models of the region link to their MaizeGDB pages.'],
-    ['Phones', 'SNPTrait and SNPFunction fit a 375 px screen.'],
+    ['Phones', 'Accession Explorer and SNPFunction fit a 375 px screen.'],
     ['Composite AI score', 'SNPImpact, SNPFunction, SNPFold and SNPCurate now rank variants by a composite of four scores, the mean of the standardized PlantCAD1, PlantCAD2 (one-pass), ESM1 and ESM2 scores a variant has, each as a z against the release’s missense sites. The priority tiers of missense and in-frame changes are percentiles of that composite (TOP 5th, HIGH 25th, MODERATE 80th), and the detail views show the percentile. Before, the priority used the raw mean of PlantCAD1 and ESM1.'],
     ['Asking an AI assistant (MCP server)', 'The site is also a Model Context Protocol server at mcp.php, so Claude, Claude Code or any MCP client can query the same data: lines by passport or trait, one line\u2019s passport and traits, the variants of a gene or region with scores and tiers, who carries a site by subpopulation and country, the SNPCurate registry, allele passports, identity-by-state and GWAS hits. Every answer carries permalinks back to the pages. It pairs with the MaizeGDB MCP server (https://claude.maizegdb.org/mcp), which holds gene records, names, sequences, expression and literature. Connect with: claude mcp add --transport http snpmaize ' + location.origin + location.pathname.replace(/[^/]*$/, '') + 'mcp.php. Details: MCP.md at the site root.'],
     ['PlantCAD2 one-pass', 'Release v1.4.3 adds a PlantCAD2 score computed in one pass with long context (8,192-bp windows, unmasked base). The PlantCAD2 columns of every tool show it; the 512-bp PlantCAD2 score stays in the VCF and the CSV exports. Downloaded VCFs now declare every score field in their header.'],
@@ -447,7 +452,7 @@ const SNPHelp = (function () {
         <th>Dataset</th><th>Reference</th><th>Accessions</th><th>Sites</th>
         <th>Filters</th><th>Het</th><th>INDELs</th><th>Imputed</th>
       </tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="hp-fine">This release offers the <b>MaizeGDB GRIN-linked 2026</b> dataset (release v1.4): 926 lines of Grzybowski et al. (2023), Beagle-imputed, plus 7 lines called separately at the same sites, including NAM founder CML103, each joined to its GRIN accession. Every SNPMaize tool reads the same set. Each site also carries a Site QC class from its heterozygous and homozygous carriers, and each line a sample heterozygosity class; both are computed from the release’s genotypes and leave them unchanged.</p>`;
+      <p class="hp-fine">This release offers the <b>MaizeGDB GRIN-linked 2026</b> dataset (release v1.4): 926 lines of Grzybowski et al. (2023), Beagle-imputed, plus 7 lines called separately at the same sites, including NAM founder CML103, each joined to its GRIN accession. Every Maize SNPToolbox tool reads the same set. Each site also carries a Site QC class from its heterozygous and homozygous carriers, and each line a sample heterozygosity class; both are computed from the release’s genotypes and leave them unchanged.</p>`;
   }
 
   /* ---- in-depth MaizeGDB 2026 dataset description ---- */
@@ -534,7 +539,7 @@ const SNPHelp = (function () {
           <p class="hp-fine">“High Coverage” describes the broader filtered set; “High Quality” is the stricter subset. A locus count refers to a genomic variant position in the complete dataset, not the number of rows returned for a particular region or accession selection.</p>
 
           <h3>What is stored and displayed</h3>
-          <p>The underlying resource is maintained in VCF and HDF5 forms. SNPVersity sends the selected dataset, genomic interval, and accession list to the server, which extracts the requested slice and returns a VCF. SNPMaize then reuses that same genotype matrix in SNPImpact, SNPCompare, SNPTree, and related pages. Each site may include REF and ALT alleles, accession genotypes, predicted molecular consequence, gene association, mapping quality, genotype completeness, linkage-disequilibrium support, allele frequency, Pfam domain context, and DNA- or protein-language-model scores when available.</p>
+          <p>The underlying resource is maintained in VCF and HDF5 forms. SNPVersity sends the selected dataset, genomic interval, and accession list to the server, which extracts the requested slice and returns a VCF. Maize SNPToolbox then reuses that same genotype matrix in SNPImpact, SNPCompare, SNPTree, and related pages. Each site may include REF and ALT alleles, accession genotypes, predicted molecular consequence, gene association, mapping quality, genotype completeness, linkage-disequilibrium support, allele frequency, Pfam domain context, and DNA- or protein-language-model scores when available.</p>
 
           <h3>Source projects</h3>
           <p>The panel was assembled from multiple public projects rather than one experiment. This increases biological and geographic diversity, but it also means sequencing depth, library preparation, and project design can differ among accessions. The standardized alignment, calling, and filtering workflow reduces—though does not completely remove—these study-to-study differences.</p>
@@ -588,6 +593,7 @@ const SNPHelp = (function () {
       </summary>
       <div class="hp-tbody">
         <p>${esc(p.what)}</p>
+        ${p.whatList ? `<ol class="hp-list">${p.whatList.map(x=>`<li><b>${esc(x[0])}:</b> ${esc(x[1]).replace(/\*([^*]+)\*/g,'<em>$1</em>')}</li>`).join('')}</ol>` : ''}
         <div class="hp-io">
           <div><span class="hp-lbl">You give it</span>${esc(p.give)}</div>
           <div><span class="hp-lbl">You get back</span>${esc(p.get)}</div>
@@ -620,9 +626,9 @@ const SNPHelp = (function () {
 
     page.innerHTML = `
       <section class="hp-hero">
-        <div class="hp-eyebrow">SNPMaize · SNPVersity 2.1 · B73 RefGen v5</div>
+        <div class="hp-eyebrow">Maize SNPToolbox · SNPVersity 2.1 · B73 RefGen v5</div>
         <h1>Help &amp; FAQ</h1>
-        <p>SNPMaize is a SNP toolkit to explore variant diversity across maize germplasm. Everything starts from a genomic
+        <p>Maize SNPToolbox is a SNP toolkit to explore variant diversity across maize germplasm. Everything starts from a genomic
            query and flows between tools without re-running it — this page explains each tool, the datasets behind
            them, and the vocabulary you\u2019ll meet along the way.</p>
         <div class="hp-jump">
@@ -692,7 +698,7 @@ const SNPHelp = (function () {
       <section class="hp-foot">
         <div>
           <b>Still stuck?</b>
-          <p>SNPMaize is part of MaizeGDB, the Maize Genetics and Genomics Database.</p>
+          <p>Maize SNPToolbox is part of MaizeGDB, the Maize Genetics and Genomics Database.</p>
         </div>
         <div class="hp-foot-btns">
           <button class="hp-open" onclick="go('snpversity')">Start in SNPVersity ${ico('caret')}</button>
@@ -776,6 +782,8 @@ const SNPHelp = (function () {
       .hp-tool[open] .hp-chev svg{transform:rotate(-90deg)}
       .hp-tbody{padding:2px 16px 18px 63px}
       .hp-tbody>p{margin:0 0 14px;font-size:13.5px;line-height:1.62;color:#3a465a;max-width:76ch}
+      .hp-list{margin:-6px 0 14px;padding-left:22px;font-size:13.5px;line-height:1.62;color:#3a465a;max-width:76ch}
+      .hp-list li{margin:0 0 6px}
       .hp-io{display:flex;gap:24px;flex-wrap:wrap;padding:13px 15px;background:var(--blue-50,#f2f6ff);border:1px solid #e4ecfb;border-radius:10px}
       .hp-io>div{flex:1 1 240px;font-size:13px;line-height:1.5;color:#3a465a}
       .hp-lbl{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--blue-600,#2563eb);margin-bottom:4px}
@@ -854,7 +862,7 @@ const SNPHelp = (function () {
     return g ? g.items : [];
   }
 
-  if (typeof SNPTools!=='undefined') SNPTools.register('help', { render });
+  if (typeof SNPToolbox!=='undefined') SNPToolbox.register('help', { render });
   return { render, open, definitionsFor };
 })();
 if (typeof window!=='undefined'){ window.SNPHelp = SNPHelp; window.openHelp = SNPHelp.open; }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-build_maize_samples.py -- derive the SNPTools sample manifest for the maize
+build_maize_samples.py -- derive the SNPToolbox sample manifest for the maize
 GRIN-linked release from the project tables (first built for v1; the committed
 v1.4 manifest adds the separately called lines, CML103 included, as class E rows).
 
@@ -8,7 +8,7 @@ One row per VCF sample column of the v1 set (crosswalk classes A, B and C of
 grz2023_grin_crosswalk.tsv). This manifest is the single join key used by
 build_maize_trait_catalog.py and build_maize_snpgeo_data.py:
 
-    sample_id        SNPTools / release VCF column name (e.g. ZmG_B73)
+    sample_id        SNPToolbox / release VCF column name (e.g. ZmG_B73)
     base_id          sample_id without the replicate suffix
     rep, reps        replicate index / count for base_id (fusarium convention)
     vcf_name         Grzybowski et al. 2023 VCF column (source genotype)
@@ -17,7 +17,7 @@ build_maize_trait_catalog.py and build_maize_snpgeo_data.py:
     grin_dbid        GRIN germplasm dbid (blank when not in T0)
     dataset_class    crosswalk class (A/B/C)
     pop_NAM, pop_Ames282, pop_WiDiv   True/False
-    primary_panel    NAM > Ames282 > WiDiv > Other GRIN (partition for SNPTrait)
+    primary_panel    NAM > Ames282 > WiDiv > Other GRIN (partition for Accession Explorer)
     nam_founder      founder name for NAM founders (drives SNPVersity default selection)
     id_provisional   True when sample_id was minted here rather than from genotype_id
 

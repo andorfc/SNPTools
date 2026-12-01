@@ -275,7 +275,7 @@ const Data = (function () {
     if (node){
       node.projects.forEach(p => p.groups.forEach(g => g.accessions.forEach(a => {
         // Spread first so every catalogue metadata key (panel, subpop, country,
-        // grin, ...) reaches SNPTrait/SNPGeo; the computed keys below still win.
+        // grin, ...) reaches Accession Explorer/SNPGeo; the computed keys below still win.
         out.push({...a, id:a.id, run:a.run, founder:a.founder, rep:a.rep, reps:a.reps,
                   label:a.label, group:g.name, namFounder:a.namFounder,
                   proj:p.id, projColor:p.color, projTitle:p.title});

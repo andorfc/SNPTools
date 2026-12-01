@@ -261,7 +261,7 @@
         ${th('Status in this release','','Whether the release genotypes the allele, and why not when it does not.')}
         ${th('Carriers (het / hom)','carriers','Heterozygous / homozygous carriers among the release lines. Click to sort.')}
         ${th('B73','','B73\u2019s genotype at the site: Ref, Het or Alt.')}
-        ${th('Site QC','','The class of the site from its heterozygous and homozygous carriers.')}${th('Priority','','The SNPMaize priority of the change, as SNPImpact computes it.')}${th('Reference','','The first publication; the record lists all.')}</tr></thead>
+        ${th('Site QC','','The class of the site from its heterozygous and homozygous carriers.')}${th('Priority','','The Maize SNPToolbox priority of the change, as SNPImpact computes it.')}${th('Reference','','The first publication; the record lists all.')}</tr></thead>
       <tbody>${rows}</tbody></table></div>
       <div class="pager"><div class="info">Showing <span class="mono">${L.length}</span> of <span class="mono">${entries().length}</span> published alleles · <span class="mono">${new Set(L.map(e=>e.gene)).size}</span> of <span class="mono">${new Set(entries().map(e=>e.gene)).size}</span> genes</div></div>`;
   }
@@ -457,5 +457,5 @@
     entries, byId,
   };
 
-  SNPTools.register('snpcurate', { render });
+  SNPToolbox.register('snpcurate', { render });
 })();

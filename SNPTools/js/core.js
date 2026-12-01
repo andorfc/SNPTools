@@ -2,7 +2,7 @@
  *  core.js — suite shell: icons, tool registry, shared state, router,
  *  nav, placeholder pages, tooltips, menus. Loaded FIRST.
  *  Tool files (snpversity.js, snpimpact.js, …) register themselves with
- *  SNPTools.register(id, { render(page){…} }).  data.js owns all data.
+ *  SNPToolbox.register(id, { render(page){…} }).  data.js owns all data.
  * ===================================================================== */
 
 /* ================= ICONS ================= */
@@ -45,10 +45,10 @@ const TOOLS = {
   snpversity:{name:'SNPVersity', icon:'dna', color:'#2563eb', cat:'Visualization & Search',
     tag:'Explore variation across lines and populations',
     desc:'Explore extensive variant datasets across maize accessions. Enter a genomic interval, choose accessions, and get a color-coded table plus a downloadable VCF — with allele states, effect annotations, and DNA/protein language-model scores.'},
-  snptrait:{name:'SNPTrait', icon:'leaf', color:'#1f8a4c', cat:'Visualization & Search',
-    tag:'Select lines by passport and trait metadata',
-    desc:'Browse the lines of a dataset with their GRIN passport and evaluation metadata — panel, subpopulation, country and state of origin, improvement status, kernel type, and continuous GRIN phenotypes. Filter with facets, ranges and search, choose the table’s columns, batch-select, download, and send the selection straight to SNPVersity.',
-    feats:[['search','Search & filter','Facet the 933 GRIN-linked lines of the 2026 release (v1.4) by panel, origin, and trait class.'],['leaf','GRIN records','Passport data and evaluation summaries from the U.S. National Plant Germplasm System.'],['compare','Hand off sets','Send selected lines directly to SNPVersity and beyond.']]},
+  snptrait:{name:'Accession Explorer', icon:'leaf', color:'#1f8a4c', cat:'Visualization & Search',
+    tag:'Explore and select maize lines by passport and trait data',
+    desc:'Explore the 933 accessions of the GRIN-linked 2026 release by their metadata and phenotypes from GRIN and published literature. Here, you can filter accessions with checkboxes for categorical traits and ranges for continuous, sort and filter the table like a spreadsheet, choose its columns, download it, and send your selection to SNPVersity. <em>Note</em>: GRIN phenotype scoring was conducted across multiple environments and, in many cases, a given accession was measured only once; these values should be treated only as a general overview.',
+    feats:[['search','Search & filter','Filter by panel, subpopulation, origin and/or GRIN or published phenotypes, by category or by range.'],['leaf','GRIN & published traits','Passport and evaluation records from the U.S. National Plant Germplasm System (GRIN), plus phenotypes curated from published papers.'],['compare','Download or hand off','Download the table as CSV, TSV or JSON, or send the selected accessions to SNPVersity.']]},
   snpgeo:{name:'SNPGeo', icon:'map', color:'#059669', cat:'Explore & Analyze',
     tag:'Map where each allele is found',
     desc:'Map the geographic distribution of variants: for a gene or a region handed off from SNPVersity, colour countries (and U.S. states, Canadian provinces, Mexican states) by carrier fraction, reference/alternative composition, or alternative-allele frequency over the lines with known origin.',
@@ -149,7 +149,7 @@ const S = {
 };
 
 /* ================= TOOL REGISTRY ================= */
-const SNPTools = { registry:{}, register(id,def){ this.registry[id]=def; } };
+const SNPToolbox = { registry:{}, register(id,def){ this.registry[id]=def; } };
 
 /* ================= RENDER NAV ================= */
 function renderNav(){
@@ -181,7 +181,7 @@ function renderNav(){
    go() writes "#<tool>"; a tool writes its thing with setRoute() once it is on screen. Each write
    is a history entry, so Back returns to the previous tool or thing. A hash the app did not write
    (Back, Forward, a pasted link, the first load) is applied by applyRoute(). The tab title follows:
-   "SNPMaize · SNPCurate · DGAT1-2 F469 insertion". */
+   "Maize SNPToolbox · SNPCurate · DGAT1-2 F469 insertion". */
 const ROUTE = {current:''};
 function routeHash(id, thing, query){ return '#'+id+(thing?'/'+encodeURIComponent(thing):'')+(query?'?'+query:''); }
 /* the tool's thing on screen: thing = a gene, a record id, a dataset id (encoded in the hash),
@@ -190,7 +190,7 @@ function setRoute(id, thing, label, query){
   const h=routeHash(id, thing, query);
   ROUTE.current=h;
   if(location.hash!==h){ try{ location.hash=h; }catch(e){} }
-  document.title='SNPMaize · '+((TOOLS[id]&&TOOLS[id].name)||id)+(label?' · '+label:'');
+  document.title='Maize SNPToolbox · '+((TOOLS[id]&&TOOLS[id].name)||id)+(label?' · '+label:'');
 }
 function parseRoute(h){
   const m=/^#([a-z]+)(?:\/([^?]*))?(?:\?(.*))?$/.exec(h||'');
@@ -228,7 +228,7 @@ function go(id){
   hideToast();
   const page=document.getElementById('page');
   page.className='page fade';
-  const tool=SNPTools.registry[id];
+  const tool=SNPToolbox.registry[id];
   try{
     if(tool && typeof tool.render==='function') tool.render(page);
     else renderToolPage(id);
@@ -241,7 +241,7 @@ function go(id){
   if(!ROUTE.current){
     // a pasted link to this tool whose thing is still loading (e.g. a SNPVersity region) keeps its hash
     const r=parseRoute(location.hash);
-    if(r&&r.id===id){ ROUTE.current=location.hash; document.title='SNPMaize · '+TOOLS[id].name; }
+    if(r&&r.id===id){ ROUTE.current=location.hash; document.title='Maize SNPToolbox · '+TOOLS[id].name; }
     else setRoute(id,'');
   }
   refreshSelChip();
@@ -250,7 +250,7 @@ function go(id){
 /* ================= TOOL PLACEHOLDER PAGES ================= */
 function renderToolPage(id){
   const t=TOOLS[id]; const p=document.getElementById('page'); p.className='page fade';
-  const feats=t.feats||[['star','In development','This module is part of the SNPMaize roadmap.'],['compare','Connected','It will share selections with the rest of the suite.'],['dna','Same data','Built on the unified variant database.']];
+  const feats=t.feats||[['star','In development','This module is part of the Maize SNPToolbox roadmap.'],['compare','Connected','It will share selections with the rest of the suite.'],['dna','Same data','Built on the unified variant database.']];
   p.innerHTML=`
     <div class="tool-hero">
       <div class="ti" style="background:${t.color}">${ICONS[t.icon]}</div>
@@ -265,7 +265,7 @@ function renderToolPage(id){
       ${feats.map(f=>`<div class="feat"><div class="fi">${ICONS[f[0]]}</div><h4>${f[1]}</h4><p>${f[2]}</p></div>`).join('')}
     </div>
     <div class="mock-strip">
-      <div class="ms-h">Part of the integrated SNPMaize platform</div>
+      <div class="ms-h">Part of the integrated Maize SNPToolbox platform</div>
       <p style="margin:0;color:var(--muted);font-size:13px">Selections flow between tools — pick accessions in <a href="#" onclick="go('snpversity');return false">SNPVersity</a>, then send them here for ${t.tag.toLowerCase()}. Built on the same unified variant database, annotations, and B73 v5 coordinates.</p>
     </div>`;
 }
@@ -333,7 +333,7 @@ function attachTT(){}
 /* ================= MENUS / RAIL ================= */
 /* ================= SELECTION CHIP =================
    The top bar shows SNPVersity's selection (S.selected) in every tool and opens the line
-   selector (SNPTrait as a drawer, TraitDrawer in snptrait.js) on a draft of it. In SNPVersity
+   selector (Accession Explorer as a drawer, TraitDrawer in snptrait.js) on a draft of it. In SNPVersity
    it is step 3's "Browse & filter lines…"; elsewhere Apply sets the selection SNPVersity will
    query next and a toast offers Undo and a way back to SNPVersity. */
 function refreshSelChip(bump){
@@ -386,12 +386,12 @@ function toggleRail(show){document.getElementById('rail').classList.toggle('show
 function init(){
   try{ renderNav(); if(!applyRoute(location.hash)) go('snpversity'); }
   catch(err){
-    console.error('SNPTools init error:',err);
+    console.error('SNPToolbox init error:',err);
     var p=document.getElementById('page');
     if(p) p.innerHTML='<pre style="white-space:pre-wrap;color:#b42318;padding:20px;font-family:monospace">'+String(err&&err.stack||err)+'</pre>';
   }
 }
 // tool <script>s are synchronous and sit before this point in the body,
-// so by the time DOMContentLoaded fires they have all called SNPTools.register().
+// so by the time DOMContentLoaded fires they have all called SNPToolbox.register().
 if(document.readyState==='complete') setTimeout(init,0);
 else document.addEventListener('DOMContentLoaded',init);

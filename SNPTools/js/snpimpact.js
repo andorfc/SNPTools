@@ -655,5 +655,5 @@
     },
   };
 
-  SNPTools.register('snpimpact', { render });
+  SNPToolbox.register('snpimpact', { render });
 })();

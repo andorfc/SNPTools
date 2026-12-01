@@ -3,7 +3,7 @@
 
 run_scenarios.js (uiList) drives the pages; recomputed here from the VCF, the catalogue and the
 SNPCurate data file:
-(a) the name SNPMaize and the tagline in the left panel, the masthead, the breadcrumb and the title;
+(a) the name Maize SNPToolbox and the tagline in the left panel, the masthead, the breadcrumb and the title;
 (b) SNPVersity (tga1 interval, 26 NAM lines): maxR² shown to hundredths (from the VCF's MAXR2), the
     PlantCAD1 / PlantCAD2 headers broken in two lines (the other score headers not), the curated row
     on gold (its site and annotation cells, not the score or genotype cells), and each gene model of
@@ -30,7 +30,7 @@ if not L:
     print('change list of 3 October: skipped (the full chr2 / chr4 stores are not installed)'); sys.exit(0)
 TAG = 'A SNP toolkit to explore variant diversity across maize germplasm'
 b = L['brand']
-check(b == {'title': 'SNPMaize · SNPVersity', 'rail': 'SNPMaize', 'railTag': TAG, 'mast': 'SNPMaize', 'mastTag': TAG, 'crumb': 'SNPMaize'},
+check(b == {'title': 'Maize SNPToolbox · SNPVersity', 'rail': 'Maize SNPToolbox', 'railTag': TAG, 'mast': 'Maize SNPToolbox', 'mastTag': TAG, 'crumb': 'Maize SNPToolbox'},
       f"name and tagline: {b['rail']} / {b['mast']} / crumb {b['crumb']} / title {b['title']}")
 
 # (b) SNPVersity

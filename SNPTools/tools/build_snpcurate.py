@@ -363,7 +363,7 @@ def write_table(path, entries):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('--root', default=ROOT, help='SNPTools web root (default: this tree)')
+    ap.add_argument('--root', default=ROOT, help='SNPToolbox web root (default: this tree)')
     ap.add_argument('--table', help='also write the benchmark table to this .tsv (and the same name .md)')
     ap.add_argument('--no-js', action='store_true', help='do not write js/snpcurate.data.js')
     a = ap.parse_args()

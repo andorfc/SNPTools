@@ -412,10 +412,10 @@ table.vcf tbody tr.cur-row-silver > td:first-child{box-shadow:inset 4px 0 0 #9ba
   .region-card{grid-template-columns:1fr}
   /* the top bar kept 26px gutters and 16px gaps on a phone: "Send selection to…" ran 6px past a 375px screen */
   .topbar{padding:10px 16px;gap:10px}
-  .runbar{flex-wrap:wrap}                               /* SNPTrait's CSV / JSON / Send ran off a phone */
+  .runbar{flex-wrap:wrap}                               /* Accession Explorer's CSV / JSON / Send ran off a phone */
 }
 @media(max-width:560px){
-  .crumb > b:first-child,.crumb > svg{display:none}     /* "SNPTools ›": the tool name is enough */
+  .crumb > b:first-child,.crumb > svg{display:none}     /* "Maize SNPToolbox ›": the tool name is enough */
   .send-lbl,.selchip-lbl{display:none}                  /* icon + count; the buttons keep aria-labels */
   #sendBtn{padding:8px 10px}
 }

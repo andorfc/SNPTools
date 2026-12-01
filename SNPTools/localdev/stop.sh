@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop the local SNPTools instance started by start.sh.
+# Stop the local SNPToolbox instance started by start.sh.
 here="$(cd "$(dirname "$0")" && pwd)"
 if [ -f "$here/server.pid" ]; then
   pid="$(cat "$here/server.pid")"

@@ -177,8 +177,8 @@ function renderGeo(page){
 }
 
 // Register the tool immediately after renderGeo is defined
-if (typeof SNPTools !== 'undefined' && SNPTools.register) {
-  SNPTools.register('snpgeo', { render: renderGeo });
+if (typeof SNPToolbox !== 'undefined' && SNPToolbox.register) {
+  SNPToolbox.register('snpgeo', { render: renderGeo });
 }
 
 /* ================= GENE LOOKUP ================= */

@@ -1,4 +1,4 @@
-/* ui_harness.js -- load SNPTools index.html in jsdom exactly as a browser would
+/* ui_harness.js -- load SNPToolbox index.html in jsdom exactly as a browser would
  * (all <script>s, same order), with:
  *   - static files served from <siteRoot>
  *   - *.php requests executed by the real PHP scripts through the php CLI

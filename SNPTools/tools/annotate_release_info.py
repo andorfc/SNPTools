@@ -47,7 +47,7 @@ Not written, on purpose:
   MQ, CVC, CVP                   the Schnable scored VCFs carry them as "." and no per-site
                                  value exists for the Grzybowski call set; values from the
                                  MaizeGDB 2026 call set describe different reads/samples.
-                                 SNPTools shows them as NA.
+                                 SNPToolbox shows them as NA.
   DNA_SCORE/AA_SCORE              of the scored VCF are dropped so parseVcf does not fall back
                                  to them (PlantCAD comes only from --dna-scores).
 

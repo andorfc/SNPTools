@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_snptrait.py <results.json> <site_root> -- recompute SNPTrait facet counts and the
+"""check_snptrait.py <results.json> <site_root> -- recompute Accession Explorer facet counts and the
 compound-filter result of run_scenarios.js from js/zmgrin.catalog.js. Stdlib only."""
 import json, re, sys
 res, root = sys.argv[1:3]
@@ -10,7 +10,7 @@ sch = json.loads(re.search(r'SNPTRAIT_SCHEMA\["zmgrin2026"\]\s*=\s*(\{.*?\});', 
 rows = [a for p in fam['projects'] for g in p['groups'] for a in g['accessions']]
 val = lambda a, k: a.get(k) if a.get(k) not in (None, '') else 'Unknown'
 bad = 0
-# with js/zmgrin.lineqc.js loaded the page's schema gains a "Sample heterozygosity" facet (SNPTrait
+# with js/zmgrin.lineqc.js loaded the page's schema gains a "Sample heterozygosity" facet (Accession Explorer
 # adds it to a copy of the generated schema): count it like the others
 FACETS = list(sch['facets'])
 if 'sampleQC' in T['facetKeys']:
@@ -51,7 +51,7 @@ if kw != T['rangeKW']: bad += 1; print('range filter differs', len(kw), len(T['r
 kwa = [i for i in kw if next(a for a in rows if a['id'] == i).get('panel') == 'Ames282']
 if len(kwa) != T['rangeKW_Ames']: bad += 1; print('range x panel differs', len(kwa), T['rangeKW_Ames'])
 # the Send dialog: replace pre-ticked; ticking add unticks replace; add keeps SNPVersity's
-# selection and adds the SNPTrait lines (union), and says how many are new
+# selection and adds the Accession Explorer lines (union), and says how many are new
 D, B, H = T['dialog'], T['dialogBefore'], T['handoffAdd']
 union = sorted(set(B['versity']) | set(B['trait']))
 new = len(set(B['trait']) - set(B['versity']))
@@ -60,10 +60,10 @@ if D['afterAdd'] != {'replace': False, 'add': True, 'sendDisabled': False}: bad 
 if f"replace the {len(B['versity'])} accessions" not in D['text'] or f"({new} new" not in D['text']: bad += 1; print('dialog text', D['text'])
 if H['tool'] != 'snpversity' or not H['dialogClosed'] or H['selected'] != union: bad += 1; print('add hand-off', len(H['selected']), len(union))
 if f"+{new} added" not in H['banner']: bad += 1; print('arrival banner', H['banner'])
-if T['selectedAfterSelectVisible'] != len(f): bad += 1; print('SNPTrait did not start empty', T['selectedAfterSelectVisible'], len(f))
+if T['selectedAfterSelectVisible'] != len(f): bad += 1; print('Accession Explorer did not start empty', T['selectedAfterSelectVisible'], len(f))
 if T['handoff']['selected'] != len(f): bad += 1; print('replace hand-off', T['handoff'])
 print(f"Send dialog: replace {T['handoff']['selected']} lines; add {len(B['trait'])} to {len(B['versity'])} -> {len(H['selected'])} ({new} new)")
-# SNPVersity step 3 and the SNPTrait drawer
+# SNPVersity step 3 and the Accession Explorer drawer
 Q = json.load(open(res))['step3']
 nam = sorted(a['id'] for a in rows if a.get('namFounder'))
 ames = sorted(a['id'] for a in rows if a.get('inAmes282') == 'yes')
@@ -85,7 +85,7 @@ A = Q['applied']
 if A['selected'] != exp_applied or not A['closed'] or A['mode'] != 'page' or f"+{added}" not in A['say']: bad += 1; print('drawer apply', len(A['selected']), len(exp_applied), A['say'])
 if Q['reopenFilters'] != ['SS']: bad += 1; print('drawer filters not kept', Q['reopenFilters'])
 if Q['afterCancel'] != {'selected': exp_applied, 'closed': True}: bad += 1; print('Escape changed the selection', len(Q['afterCancel']['selected']))
-if Q['pageAfter'] != {'selected': Q['pageSel'], 'filtered': False}: bad += 1; print('SNPTrait page state disturbed', Q['pageAfter'])
+if Q['pageAfter'] != {'selected': Q['pageSel'], 'filtered': False}: bad += 1; print('Accession Explorer page state disturbed', Q['pageAfter'])
 mo17 = [a['id'] for a in rows if a.get('strain') == 'Mo17']
 if Q['paste']['selected'] != sorted(['ZmG_B73'] + mo17) or Q['paste']['unmatched'] != ['not-a-line']: bad += 1; print('pasted list', Q['paste'])
 print(f"step 3: quick pick MAP = {len(ames)}, undo -> {len(Q['undo'])}; drawer +{added} -> {len(exp_applied)}; "
@@ -99,8 +99,8 @@ if not C['open']['drawer'] or C['open']['draft'] != len(nam) or 'SNPVersity' not
 if C['applied']['n'] != grown or C['applied']['chip'] != str(grown) or C['applied']['tool'] != 'snpgeo' \
         or f"+{grown - len(nam)}" not in C['applied']['toast'] or 'Undo' not in C['applied']['toast']: bad += 1; print('chip apply', C['applied'])
 if C['undone'] != {'n': len(nam), 'chip': str(len(nam))}: bad += 1; print('chip undo', C['undone'])
-if C['onTrait'] != {'grids': 1, 'pageSetAside': True} or not C['traitBack']: bad += 1; print('chip on the SNPTrait page', C['onTrait'], C['traitBack'])
-print(f"selection chip: {C['onGeo']} on SNPGeo; apply + Other GRIN -> {C['applied']['n']}; undo -> {C['undone']['n']}; SNPTrait page set aside and restored")
+if C['onTrait'] != {'grids': 1, 'pageSetAside': True} or not C['traitBack']: bad += 1; print('chip on the Accession Explorer page', C['onTrait'], C['traitBack'])
+print(f"selection chip: {C['onGeo']} on SNPGeo; apply + Other GRIN -> {C['applied']['n']}; undo -> {C['undone']['n']}; Accession Explorer page set aside and restored")
 print(f'KW1000 in [250,300] g: {len(kw)} (x MAP: {len(kwa)})')
 # line QC (js/zmgrin.lineqc.js): the Sample heterozygosity facet, its exports, the hand-off of the
 # heterozygous samples, the "het" marker; and the same pages without the file

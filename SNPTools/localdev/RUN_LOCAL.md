@@ -1,4 +1,4 @@
-# Running the maize SNPTools instance locally (SNPTrait + SNPGeo port)
+# Running the maize SNPToolbox instance locally (Accession Explorer + SNPGeo port)
 
 Tree: `~/Documents/code/SNPTools_maize_port` (the branch `maize-grin-2026` on github andorfc/SNPTools =
 `main` @ `4bf370d8` + the patches in `patches/`, applied in order). Dataset with metadata and a local
@@ -118,7 +118,7 @@ The page loads d3 v5 and fonts from public CDNs, so the browser needs internet a
 
 ## 4. What to try
 
-1. **SNPTrait** (sidebar, "Visualization & Search"): click the *MaizeGDB GRIN-linked 2026* pill.
+1. **Accession Explorer** (sidebar, "Visualization & Search"): click the *MaizeGDB GRIN-linked 2026* pill.
    Lines are grouped by panel (NAM 26, MAP 254, WiDiv 623, Other GRIN 30). Try
    Subpopulation = SS, In MAP = yes, Kernel type = Dent (14 lines), then search `iowa` (6).
    Under *GRIN trait ranges* pick *1000 Kernel Weight*, min 250, max 300, Add (299 lines).
@@ -129,17 +129,17 @@ The page loads d3 v5 and fonts from public CDNs, so the browser needs internet a
    (count, panel bar, subpopulation mix, chips), quick picks (NAM founders + B73 26, MAP 280,
    WiDiv 831, Other GRIN 30 -- panel membership, so a line can be in several -- random 2-25 %, All),
    each with Undo, and the paste/upload box (now also GRIN accessions such as `PI 550473` and line
-   names). *Browse & filter lines…* opens SNPTrait as a drawer on a draft of the selection; the
+   names). *Browse & filter lines…* opens Accession Explorer as a drawer on a draft of the selection; the
    footer shows +added / -removed against SNPVersity, *Apply to SNPVersity* writes it back (Undo
    offered), Cancel / Escape / the backdrop drop it. The drawer keeps its own filters between
-   openings and leaves the SNPTrait page's selection and filters alone.
+   openings and leaves the Accession Explorer page's selection and filters alone.
    The top bar's **selection chip** (list icon + count, patch 0033) shows SNPVersity's selection in
    every tool and opens the same drawer; outside SNPVersity, Apply sets the selection SNPVersity
    queries next and a toast offers Undo / Open SNPVersity. On a 375 px screen the top bar now fits
-   (16 px gutters; "SNPTools ›" and the button labels drop to icons below 560 px).
+   (16 px gutters; "Maize SNPToolbox ›" and the button labels drop to icons below 560 px).
    *Send N lines to SNPVersity…* opens a dialog like GWAS Explorer's: *replace* the accessions
    selected in SNPVersity (pre-ticked) or *keep them and add* (it says how many lines are new).
-   SNPTrait starts with nothing selected and keeps its own selection between visits.
+   Accession Explorer starts with nothing selected and keeps its own selection between visits.
 2. **SNPGeo** ("Explore & Analyze"): pick the GRIN-linked dataset card; the gene box is
    pre-filled with `Zm00001eb374090` (chr9:12,838,008-12,843,999; 164 variants x 933 lines).
    Switch *North America (states / provinces)* / *World*, and the colour modes
@@ -247,7 +247,7 @@ chromosome by chromosome (a dashed header and a note above the table).
    *Usable alleles only*. SNPTree on chr6:91,593,082-91,793,082 for the NAM lines uses 2,705 of 5,919
    sites; *Sites: All* uses every site. `SNPTOOLS_SITEQC=0 make start` brings back the pages as they
    were (SNPFunction and SNPFold still class sites from SNPFunction's own carrier counts).
-9. **Sample heterozygosity** (`js/zmgrin.lineqc.js`): SNPTrait's last filter section, *Sample
+9. **Sample heterozygosity** (`js/zmgrin.lineqc.js`): Accession Explorer's last filter section, *Sample
    heterozygosity*, lists Inbred 887, Elevated heterozygosity 26, Heterozygous sample 20. Tick
    *Heterozygous sample*, select visible and send them to SNPVersity: the 20 lines carry a "het" marker
    in the selection chips and the table header (ZmG_CH9: heterozygous at 27.1% of clean sites). The

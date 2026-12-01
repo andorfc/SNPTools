@@ -2,7 +2,7 @@
 """check_review_fixes.py <results.json> <siteRoot> -- the code-review fixes of patch 0038.
 
 From the jsdom run (results.json -> fixes):
-  SNPTrait "Random %" with no line visible does nothing (it threw); randomSample() draws k
+  Accession Explorer "Random %" with no line visible does nothing (it threw); randomSample() draws k
   distinct ids, flat over catalogue order (the sort-based shuffle picked the first lines ~5x
   as often as the last); a SNPVersity result keeps the region it was queried for after the
   form moves on (CHR column, JBrowse link, heading, hand-off); the newer of two Builds, two
@@ -46,9 +46,9 @@ def check(ok, what):
 F = res['fixes']
 e = F['traitRandomEmpty']
 check(e['visible'] == 0 and e['threw'] is None and e['selected'] == ['ZmG_B73'],
-      f"SNPTrait Random 5% with nothing visible: no error, selection kept ({e})")
+      f"Accession Explorer Random 5% with nothing visible: no error, selection kept ({e})")
 t = F['traitRandom10']
-check(t['selected'] == max(1, round(t['visible'] * .10)), f"SNPTrait Random 10%: {t['selected']} of {t['visible']}")
+check(t['selected'] == max(1, round(t['visible'] * .10)), f"Accession Explorer Random 10%: {t['selected']} of {t['visible']}")
 s = F['sample']
 flat = abs(s['first100'] / s['expected'] - 1) < .10 and abs(s['last100'] / s['expected'] - 1) < .10
 check(s['distinct'] and flat and s['zero'] == 0 and s['over'] == 3,

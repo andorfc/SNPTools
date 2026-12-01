@@ -9,22 +9,22 @@ are needed. d3 v5 is served from `node_modules`.
 Scenarios (dataset `zmgrin2026_imp`, the first of the two sets offered in the initial release (scenario 18
 covers the High Quality set, `zmgrin2026_hq`), local test store
 from `../build_test_store.sh`; the MaizeGDB 2026 cases are kept in the code, switched off):
-1. SNPTrait: schema, facet counts, compound filter (SS x MAP x Dent), search, a
+1. Accession Explorer: schema, facet counts, compound filter (SS x MAP x Dent), search, a
    numeric trait range (1000-kernel weight 250-300 g, then x MAP), select-visible
    and hand-off to SNPVersity (replace); while SS x MAP x Dent is ticked every section's counts
    are taken under the other sections' filters (Subpopulation still lists its values) and SS or NSS
    is the union; then the Send dialog: replace pre-ticked, add unticks
-   it, and *add* keeps SNPVersity's 5 lines and adds the 14 (19). SNPTrait starts with nothing
+   it, and *add* keeps SNPVersity's 5 lines and adds the 14 (19). Accession Explorer starts with nothing
    selected (not SNPVersity's selection). (The neutral-schema case for
    `mgdb2026_hq` is off with that set.)
    Then SNPVersity's step 3 (prototype): the quick pick MAP (280 = inAmes282) with Undo, the
-   SNPTrait drawer (draft = the 26 NAM lines; SS x MAP x Dent, select visible, Apply -> 39;
-   Escape changes nothing; filters kept on reopening; the SNPTrait page's selection untouched), and
+   Accession Explorer drawer (draft = the 26 NAM lines; SS x MAP x Dent, select visible, Apply -> 39;
+   Escape changes nothing; filters kept on reopening; the Accession Explorer page's selection untouched), and
    a pasted list resolving `PI 550473` and `Mo17`.
    Then the top bar's selection chip: 26 on SNPGeo, opened there, + Other GRIN applied (56) with
-   the toast, Undo (26), and opened on the SNPTrait page (the page's nodes set aside, one #traitGrid
+   the toast, Undo (26), and opened on the Accession Explorer page (the page's nodes set aside, one #traitGrid
    in the document, restored on close).
-2. Help page lists SNPTrait (live) and SNPGeo.
+2. Help page lists Accession Explorer (live) and SNPGeo.
 3. SNPGeo gene search `Zm00001eb374090` (all 933 lines): table, map in North America and
    world views, three colour modes, country detail; per-site statistics dumped.
 4. SNPGeo gene on a chromosome without a store (graceful error).
@@ -77,7 +77,7 @@ from `../build_test_store.sh`; the MaizeGDB 2026 cases are kept in the code, swi
    genotypes, same value for every INFO key the fixture has. The scores the fixtures predate
    (PlantCAD, Evo2, ESM-C, maxR²) then come from the store; the ESM table check applies at fixture
    sites.
-11. The code-review fixes (patch 0038), `check_review_fixes.py`: SNPTrait's Random % with no line
+11. The code-review fixes (patch 0038), `check_review_fixes.py`: Accession Explorer's Random % with no line
    visible; `randomSample()` drawing distinct ids flat over catalogue order; a SNPVersity result
    keeping its queried region (CHR column, JBrowse link, heading, Send to SNPTree) after the form
    moves to another chromosome; the newer of two Builds, two SNPFunction genes, two SNPGeo searches
@@ -131,7 +131,7 @@ from `../build_test_store.sh`; the MaizeGDB 2026 cases are kept in the code, swi
    `SNPTOOLS_SITEQC=0`: no Site QC column, select, note, pill or site control, while SNPFunction (and
    SNPFold, built on it) give the same lists from their own carrier counts.
 
-14. Line QC (`js/zmgrin.lineqc.js`), in `check_snptrait.py`: SNPTrait's Sample heterozygosity facet
+14. Line QC (`js/zmgrin.lineqc.js`), in `check_snptrait.py`: Accession Explorer's Sample heterozygosity facet
    counts (Inbred 887, Elevated heterozygosity 26, Heterozygous sample 20) against the file, the 20
    heterozygous samples sent to SNPVersity, `sampleQC` and `hetShare` in both exports, the "het" marker
    (with its tooltip) on exactly those lines in SNPVersity's header cells and selection chips and in
@@ -155,7 +155,7 @@ from `../build_test_store.sh`; the MaizeGDB 2026 cases are kept in the code, swi
    SNPFunction; a coding variant of Zm00001eb406050 gets SNPFold's ring and table badge. Then the
    same pages without `js/snpcurate.data.js`: no badge, no block, no error.
 17. The change list of 3 October 2026, `check_ui_changes.py` (needs the full chr2 and chr4 stores): the name
-   SNPMaize and its tagline in the left panel, masthead, breadcrumb and title; SNPVersity on the tga1
+   Maize SNPToolbox and its tagline in the left panel, masthead, breadcrumb and title; SNPVersity on the tga1
    interval (maxR² to hundredths against the VCF, PlantCAD headers in two lines, the curated row's site
    and annotation cells on gold, gene models linked to MaizeGDB); no "Load data from SNPVersity" before a
    result, then the offer and the button in SNPTree, SNPImpact and SNPCompare; SNPCompare's PI number
@@ -185,7 +185,7 @@ Outputs in `../out/`: `results.json`, `results_brief.json`, map PNG/SVG files (t
 `check_snptrait.py`, `check_snpgeo_counts.py`, `check_gwas_handoff.py`, `check_gene_consequences.py`, `check_site_qc.py`, `check_site_qc_ui.py`, `check_snpcurate.py`, `check_ui_changes.py`, `check_hq_dataset.py` and `check_feedback.py` recompute the numbers independently from
 the catalogue, trait side-file, region records and fixture VCF.
 
-`check_mcp.py <root>` starts PHP's built-in server on the tree and checks the SNPMaize MCP server
+`check_mcp.py <root>` starts PHP's built-in server on the tree and checks the Maize SNPToolbox MCP server
 (`mcp.php` + `tools/snpq.py`) over HTTP: the JSON-RPC transport (GET page, OPTIONS, 405, bad JSON,
 notifications, batches, initialize, tools/list, unknown method/tool, argument validation, the
 time budget) and the ten tools against the data the pages are built from (registry carriers,

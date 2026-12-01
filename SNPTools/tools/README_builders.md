@@ -1,4 +1,4 @@
-# Maize SNPTrait / SNPGeo data builders
+# Maize Accession Explorer / SNPGeo data builders
 
 All builders are Python 3.8+ standard library unless noted. Outputs mirror `SNPTools/`.
 
@@ -17,7 +17,7 @@ All builders are Python 3.8+ standard library unless noted. Outputs mirror `SNPT
 The files committed in this branch were built for release v1.4 (933 samples = 926 imputed
 + 7 companion direct-call lines; v1.4 adds NAM founder CML103, `ZmG_CML103`, PI 690319). The
 catalogue and trait side-file were rebuilt with `build_maize_trait_catalog.py`; numeric GRIN
-descriptors are no longer binned into tertiles (SNPTrait filters and shows their per-accession
+descriptors are no longer binned into tertiles (Accession Explorer filters and shows their per-accession
 means). The CML103 trait values come from the v1.4 genotype-phenotype linkage table (see its `source` field). The region
 record for CML103 was taken from `build_maize_snpgeo_data.py` and added to the v1.3 file (the
 builder in this tree also resolves ISO3 for 27 class-C lines and writes "United States of America";

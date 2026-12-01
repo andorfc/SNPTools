@@ -1,6 +1,6 @@
 <?php
 /* =====================================================================
- *  mcp.php -- the SNPMaize MCP server (Model Context Protocol, Streamable HTTP, stateless).
+ *  mcp.php -- the Maize SNPToolbox MCP server (Model Context Protocol, Streamable HTTP, stateless).
  *
  *  POST <site>/mcp.php   JSON-RPC 2.0: initialize, ping, tools/list, tools/call (prompts/list
  *                        and resources/list answer empty lists; notifications get 202 and no body).
@@ -9,7 +9,7 @@
  *
  *  Same transport as the MaizeGDB MCP (https://claude.maizegdb.org/mcp) so a client configured for
  *  one connects to the other unchanged; the two are meant to be used together: MaizeGDB for gene
- *  records, names, sequences, expression, GO and literature, SNPMaize for the variants, lines,
+ *  records, names, sequences, expression, GO and literature, Maize SNPToolbox for the variants, lines,
  *  passport, traits and curated alleles of the GRIN-linked 2026 release.
  *
  *  Every tool runs tools/snpq.py (one process per call, as processForm.php runs h5_to_vcf.py) and
@@ -27,7 +27,7 @@
 final class SnpMcp {
   const PROTOCOL_LATEST = '2025-06-18';
   const SERVER_NAME = 'snpmaize';
-  const SERVER_TITLE = 'SNPMaize MCP server';
+  const SERVER_TITLE = 'Maize SNPToolbox MCP server';
   const VERSION = '1.0.0';
   const E_PARSE = -32700;
   const E_INVALID_REQUEST = -32600;
@@ -315,8 +315,8 @@ final class SnpMcp {
     $flank = self::int('Base pairs added on each side of the gene (0-50,000; default 0).', 0, 50000);
     $limit = self::int('Rows to return (default 100, at most 500).', 1, 500);
     $defs = array(
-      array('name' => 'snpmaize_datasets', 'title' => 'SNPMaize: release, datasets and conventions',
-        'description' => 'What SNPMaize holds and how to ask: the GRIN-linked 2026 release (933 lines, 46 M B73 v5 sites), the two variant sets, the site-QC codes and rule, the line-QC classes, the per-site AI scores and the composite/tier calibration, the SNPCurate registry counts, the GRIN trait descriptors (keys), the GWAS studies, the per-call caps and the name conventions. Call once before the other tools when unsure.',
+      array('name' => 'snpmaize_datasets', 'title' => 'Maize SNPToolbox: release, datasets and conventions',
+        'description' => 'What Maize SNPToolbox holds and how to ask: the GRIN-linked 2026 release (933 lines, 46 M B73 v5 sites), the two variant sets, the site-QC codes and rule, the line-QC classes, the per-site AI scores and the composite/tier calibration, the SNPCurate registry counts, the GRIN trait descriptors (keys), the GWAS studies, the per-call caps and the name conventions. Call once before the other tools when unsure.',
         'inputSchema' => array('type' => 'object', 'properties' => new stdClass()), 'annotations' => self::ro()),
       array('name' => 'snpmaize_lines', 'title' => 'Find lines by passport or trait',
         'description' => 'Lines of the panel that match passport facets (subpopulation, country, state, NAM/MAP/WiDiv panel, kernel type, improvement status, era, species), a name query (id, line name, GRIN accession) and/or a GRIN trait descriptor with a value or range. Returns the matching lines with line QC, facet counts of the match and, with a trait, the descriptor\'s panel-wide distribution. A trait without a value just describes the descriptor.',
@@ -336,7 +336,7 @@ final class SnpMcp {
           'limit' => self::int('Lines to return (default 50, at most 200).', 1, 200))),
         'annotations' => self::ro()),
       array('name' => 'snpmaize_line', 'title' => 'One line: passport, traits, QC',
-        'description' => 'Everything SNPMaize knows about one line: passport (GRIN accession, origin, pedigree, subpopulation, panels), every GRIN trait observation decoded, its line QC, whether it is a NAM founder, and the curated (SNPCurate) alleles it carries, with permalinks.',
+        'description' => 'Everything Maize SNPToolbox knows about one line: passport (GRIN accession, origin, pedigree, subpopulation, panels), every GRIN trait observation decoded, its line QC, whether it is a NAM founder, and the curated (SNPCurate) alleles it carries, with permalinks.',
         'inputSchema' => array('type' => 'object', 'properties' => array(
           'line' => self::str('Line id (ZmG_B73), name (B73, Mo17, CML 103), GRIN accession (PI 550473) or genotype id (ZmG:B73).')), 'required' => array('line')),
         'annotations' => self::ro()),
@@ -393,7 +393,7 @@ final class SnpMcp {
           'top' => self::int('Most-similar lines to return (default 20, at most 100).', 1, 100))),
         'oneOfArgs' => array('line', 'lines'), 'annotations' => self::ro()),
       array('name' => 'snpmaize_gwas', 'title' => 'GWAS hits',
-        'description' => 'Published GWAS results carried by SNPGWAS (Tibbs-Cortes et al. 2024 NAM flowering, yield-component and morphology traits and the other studies in the manifest). With no arguments: the study list. With a gene (±10 kb by default) or region, and optionally a study or trait: the hits there, significant by the study\'s own threshold unless significant_only is false. With a study alone: its top hits genome-wide. Positions are B73 v5; the GWAS panels are not the SNPMaize lines.',
+        'description' => 'Published GWAS results carried by SNPGWAS (Tibbs-Cortes et al. 2024 NAM flowering, yield-component and morphology traits and the other studies in the manifest). With no arguments: the study list. With a gene (±10 kb by default) or region, and optionally a study or trait: the hits there, significant by the study\'s own threshold unless significant_only is false. With a study alone: its top hits genome-wide. Positions are B73 v5; the GWAS panels are not the Maize SNPToolbox lines.',
         'inputSchema' => array('type' => 'object', 'properties' => array(
           'gene' => $gene, 'region' => $region, 'flank' => self::int('Base pairs around the gene (default 10,000; at most 50,000).', 0, 50000),
           'study' => self::str('Study id (tibbscortes2024_nam_dta_intcp) or a distinctive part of it.'),
@@ -416,7 +416,7 @@ final class SnpMcp {
   }
 
   public static function instructions() {
-    return "SNPMaize is MaizeGDB's variant browser for the GRIN-linked 2026 release: 933 maize lines, each a USDA GRIN accession, "
+    return "Maize SNPToolbox is MaizeGDB's variant browser for the GRIN-linked 2026 release: 933 maize lines, each a USDA GRIN accession, "
          . "called at 46 million B73 v5 sites, with per-site AI damage scores (PlantCAD, Evo2, ESM), site QC, GRIN passport and trait "
          . "descriptors, a registry of published alleles (SNPCurate), genome-wide identity-by-state and published GWAS. "
          . "Coordinates are 1-based on B73 v5 (chr1..chr10). Start with snpmaize_datasets when unsure what a field means. "
@@ -432,7 +432,7 @@ final class SnpMcp {
     $site = self::siteUrl();
     $names = array_keys(self::tools());
     return self::SERVER_TITLE . " " . self::VERSION . "\n\n"
-      . "A Model Context Protocol server (JSON-RPC 2.0 over HTTP, stateless) for the SNPMaize instance of SNPTools.\n"
+      . "A Model Context Protocol server (JSON-RPC 2.0 over HTTP, stateless) for the Maize SNPToolbox.\n"
       . "Connect an MCP client to this URL (POST). Tools: " . implode(', ', $names) . ".\n\n"
       . "Site: " . ($site ? $site : '(this host)') . "\nDocumentation: " . ($site ? $site : '') . "MCP.md\nCompanion server for gene records, names, sequences, expression, GO and literature: https://claude.maizegdb.org/mcp\n\n"
       . "Try:  curl -s -X POST -H 'Content-Type: application/json' " . ($site ? $site . 'mcp.php' : 'mcp.php')

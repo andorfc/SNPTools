@@ -281,7 +281,7 @@ def main():
     ap.add_argument('--check', action='store_true', help='verify existing sidecars against their stores')
     ap.add_argument('--summary', action='store_true', help='write the summary and the line QC files')
     ap.add_argument('--jobs', type=int, default=1, help='stores processed in parallel (default 1)')
-    ap.add_argument('--root', default=ROOT, help='SNPTools web root for --summary outputs (default: this tree)')
+    ap.add_argument('--root', default=ROOT, help='SNPToolbox web root for --summary outputs (default: this tree)')
     ap.add_argument('--family', default='zmgrin2026')
     ap.add_argument('--prefix', default='zmgrin', help='js/<prefix>.lineqc.js')
     ap.add_argument('--release', default='zmgrin2026 v1.4')

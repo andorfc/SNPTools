@@ -42,7 +42,7 @@
  *    rank/quantile, z-score (diverging) and raw 0–1 for reference. The
  *    legend is a histogram of the data with draggable endpoints.
  *
- *  Depends on core.js (SNPTools, S, go, ICONS) and data.js (Data).
+ *  Depends on core.js (SNPToolbox, S, go, ICONS) and data.js (Data).
  * ===================================================================== */
 const SNPCompare = (function () {
 
@@ -1388,7 +1388,7 @@ const SNPCompare = (function () {
     document.head.appendChild(s);
   }
 
-  if(typeof SNPTools!=='undefined') SNPTools.register('snpcompare', { render });
+  if(typeof SNPToolbox!=='undefined') SNPToolbox.register('snpcompare', { render });
 
   return { render, setFocalFromInput, syncFocal, pickFocal, runCurrent, pick, setMode, setSites, regionInput, setView, setGSites, setDataset, globalAvailable,
            setF, setScale, setLower, setOrder, setMinSites, setDropMiss, setMdsLabels,

@@ -1,9 +1,9 @@
-# SNPTools
+# SNPToolbox
 
 > A browser-based suite of tools for exploring maize genomic variation, developed by
 > [MaizeGDB](https://maizegdb.org) and funded by USDA-ARS.
 
-SNPTools is a single-page web application for querying a maize variant dataset across hundreds of
+SNPToolbox is a single-page web application for querying a maize variant dataset across hundreds of
 lines, annotating each variant with its predicted effect and DNA / protein language-model scores,
 and handing a selection to a family of connected tools: trait-based line selection, geography,
 variant prioritization, gene function, protein structure, similarity and phylogeny. All
@@ -39,7 +39,7 @@ modules, loaded in order by `index.html`.
 
 - **`js/core.js`** loads first: icons, the tool registry, the shared state `S`, the router
   (`go(id)`), the left-rail navigation, tooltips, the top-bar selection chip and toasts. Each tool
-  registers itself with `SNPTools.register(id, { render })`.
+  registers itself with `SNPToolbox.register(id, { render })`.
 - **`js/data.js`** is the data layer. Everything that touches the variant store, the accession
   catalogue, gene models, domains or structures goes through the `Data` object.
 - **Tool modules** (`js/snpversity.js`, `js/snptrait.js`, ...) each own one page and its state.
@@ -82,7 +82,7 @@ vcf/snpv_*.vcf.gz ─► data.js parses it ─► rows ─► SNPVersity table a
     │   ├── snpfold.js  snpgeo.js  snpgeo.regions.js                  # Explore & Analyze
     │   ├── snpcompare.js  snptree.js  snpmatrix.js                   # Compare & Relate
     │   ├── snppaneffect.js  paneffect-*.js  pe/                      # PanEffect (native port)
-    │   ├── zmgrin.catalog.js           # GRIN-linked lines + SNPTrait schema (generated)
+    │   ├── zmgrin.catalog.js           # GRIN-linked lines + Accession Explorer schema (generated)
     │   ├── zmgrin.lineqc.js            # per-line heterozygosity (generated, tools/build_site_qc.py)
     │   ├── zmgrin.scorecal.js          # composite AI score calibration (generated, tools/build_score_cal.py)
     │   ├── snpcurate.js  snpcurate.data.js   # SNPCurate page + its registry (generated, tools/build_snpcurate.py)
@@ -113,9 +113,9 @@ vcf/snpv_*.vcf.gz ─► data.js parses it ─► rows ─► SNPVersity table a
 
 | Tool | What it does |
 | --- | --- |
-| **SNPVersity** | The front door. Choose a dataset, an interval or a B73 v5 gene model, and the lines (quick picks, a pasted list of IDs / line names / GRIN accessions, or *Browse & filter*, which opens SNPTrait over the page). Returns a colour-coded genotype table and a downloadable VCF with predicted effects, Pfam domain, MAF, maxR², Site QC, and PlantCAD1/2, Evo2, ESM1/2/3 and ESM-C scores. A site with consequences in several genes shows its most severe one and "+N" for the others. Every site is shown with its Site QC class; a filter hides flagged and no-carrier sites or keeps passing ones only. |
+| **SNPVersity** | The front door. Choose a dataset, an interval or a B73 v5 gene model, and the lines (quick picks, a pasted list of IDs / line names / GRIN accessions, or *Browse & filter*, which opens Accession Explorer over the page). Returns a colour-coded genotype table and a downloadable VCF with predicted effects, Pfam domain, MAF, maxR², Site QC, and PlantCAD1/2, Evo2, ESM1/2/3 and ESM-C scores. A site with consequences in several genes shows its most severe one and "+N" for the others. Every site is shown with its Site QC class; a filter hides flagged and no-carrier sites or keeps passing ones only. |
 | **GWAS Explorer** | Manhattan plots of published NAM GWAS results (`data/gwas/`); drag-select a peak and send the region and/or the lines to SNPVersity. |
-| **SNPTrait** | Select lines by GRIN passport and evaluation data: panel, subpopulation, origin, improvement status, kernel type, continuous trait ranges, and sample heterozygosity (Inbred / Elevated heterozygosity / Heterozygous sample, from `js/zmgrin.lineqc.js`). Several values in one filter section are ORed, sections are ANDed. Send the lines to SNPVersity (replace or add). |
+| **Accession Explorer** | Select lines by GRIN passport and evaluation data: panel, subpopulation, origin, improvement status, kernel type, continuous trait ranges, and sample heterozygosity (Inbred / Elevated heterozygosity / Heterozygous sample, from `js/zmgrin.lineqc.js`). Several values in one filter section are ORed, sections are ANDed. Send the lines to SNPVersity (replace or add). |
 | **SNPImpact** | Ranks a region's variants by the composite AI score (standardized PlantCAD1, PlantCAD2 and ESM1, ESM2) with the predicted consequence and Pfam domain; filters and a shortlist. Flagged and no-carrier sites are hidden by default (Site QC filter; the note above the table says how many). Opened empty, it offers SNPVersity's current result ("Load data from SNPVersity"), as SNPTree and SNPCompare do. |
 | **SNPFunction** | A gene dossier: domains, MaizeGDB's Gene Ontology and pathway views (read live from the MaizeGDB record API; the local annotation file is the fallback), and the gene's variant burden and damaging alleles across the whole panel, with their carriers. It classes every site from its own carrier counts: the allele list, knockout lines and burden use usable sites, flagged calls and alleles with no carrier sit in two collapsed groups, and a banner warns when most protein-changing sites of the gene are flagged. An allele's carrier panel opens its homozygous carriers, heterozygous carriers, all carriers or the reference lines (homozygous for the reference allele) in SNPVersity; SNPFold's carrier panel does the same. |
 | **SNPCurate** | A registry of the variants published for maize genes (76 entries in 17 genes, re-read from the papers; 21 are sites of release v1.4.3), each with its favorable allele as the publication reads it (alternate, reference, depends), B73's genotype, carriers by subpopulation and country, Site QC class, scores, priority, rank in its gene and GRIN trait means in this release, or the reason the release cannot show it. Gold, silver and white marks; hand-offs of the carriers to SNPVersity, the gene to SNPFunction and the site to SNPGeo. A *Your lines* panel gives the allele passport of pasted lines, the SNPVersity selection or the NAM founders (each line's genotype at every genotyped allele, favorable alleles coloured and counted, TSV export, `#snpcurate?lines=…`). The same marks, opening the record, appear on curated alleles in SNPVersity (beside the position, and a line naming the curated alleles of the interval), SNPImpact (never hidden by the Site QC or score filters), SNPFunction (a "Curated alleles" block for the gene, grey ones included), SNPFold (a ring on the track and the table) and SNPGeo. |
@@ -177,7 +177,7 @@ all 933 lines, first match wins: `NO_CARRIER`, `HET_ONLY` (no homozygous carrier
 46,054,265 sites: 18,177,811 PASS, 3,756,376 HET_ELEVATED, 14,354,590 HET_EXCESS, 4,752,396 HET_ONLY,
 5,013,092 NO_CARRIER. *Usable* means PASS or HET_ELEVATED; *flagged* means HET_ONLY or HET_EXCESS.
 Twenty lines are heterozygous as sequenced (more than 5% of the 16,463,157 clean sites, PASS with at
-least 3 homozygous carriers; the median line is at 0.78%): SNPTrait filters them (*Sample
+least 3 homozygous carriers; the median line is at 0.78%): Accession Explorer filters them (*Sample
 heterozygosity*), and SNPVersity and SNPFunction mark them "het".
 Flagged sites are kept in the data and in every download; each view's default
 (`Data.SITE_QC_DEFAULTS`) is: SNPVersity and SNPGeo show every site with its class; SNPImpact,
@@ -193,7 +193,7 @@ full-panel query), which counts carriers itself.
 more carriers whose MAXR2 is below 0.2 or missing; sites with 1-9 carriers are kept whatever their
 MAXR2 (r² is capped by allele frequency). MAXR2 is the highest r² with any variant 400-5,000 bp away
 on either side. Both sets have the same 933 lines and one family (`zmgrin2026`), so the catalogue,
-traits, SNPTrait's facets and the genome-wide IBS files are shared, and a selection carries over when
+traits, Accession Explorer's facets and the genome-wide IBS files are shared, and a selection carries over when
 the set changes. Per set: the store, the annotation-column notes (`FIELD_STATUS`), the line QC
 (`js/zmgrinHQ.lineqc.js`, `data/qc/zmgrin2026_HQ.*`: 21 heterozygous samples over its 15,841,802
 clean sites, against 20 for Imputed; only ZmG_MS225 changes class) and the VCF header (`##HQ_filter`,
@@ -211,7 +211,7 @@ accession catalogue) is kept, so uncommenting them offers them again once their 
 
 `js/zmgrin.catalog.js` defines `window.SNP_CATALOG.families.zmgrin2026` (the 933 lines with their
 GRIN accession, panel memberships, subpopulation and origin) and `window.SNPTRAIT_SCHEMA.zmgrin2026`
-(SNPTrait's facets); `data/traits/zmgrin2026.traits.json` holds the GRIN trait summaries. Sample ids
+(Accession Explorer's facets); `data/traits/zmgrin2026.traits.json` holds the GRIN trait summaries. Sample ids
 (`ZmG_<genotype>`) are the column names in the stores, so a selection maps directly to HDF5 columns.
 
 ---
@@ -258,7 +258,7 @@ Static files under `SNPTools/`, loaded on demand and cached by `js/data.js` and 
 | `data/qc/zmgrin2026.siteqc.summary.json`, `zmgrin2026.lineqc.tsv` | reports, help text | site classes per chromosome and in total; per-line heterozygosity (generated) |
 | `data/curate/snpcurate.source.json` | build_snpcurate.py | SNPCurate's registry of published alleles, edited by hand |
 | `js/snpcurate.data.js` | SNPCurate (optional) | the registry with each site's carriers, class, scores, priority and trait means in this release (`window.SNP_CURATE`, generated) |
-| `js/zmgrin.lineqc.js` | SNPTrait, SNPVersity, SNPFunction (optional) | per-line heterozygous share at clean sites and its class (`window.SNP_LINE_QC`, generated); `Data.accessionsFor` adds `hetShare` and `sampleQC` to each line |
+| `js/zmgrin.lineqc.js` | Accession Explorer, SNPVersity, SNPFunction (optional) | per-line heterozygous share at clean sites and its class (`window.SNP_LINE_QC`, generated); `Data.accessionsFor` adds `hetShare` and `sampleQC` to each line |
 | `js/zmgrin.scorecal.js` | SNPImpact, SNPFunction, SNPFold, SNPCurate | the composite AI score's reference means and sds, percentiles and tier cutoffs (`window.SNP_SCORE_CAL`, generated); without it a variant's priority falls back to its SnpEff level |
 | `data/domains/by_chr/<chr>.json` (fallback `domains.by_chr.json`) | SNPVersity, SNPImpact | Pfam domain blocks by genomic position |
 | `data/domains/domains.by_gene.json`, `domains.by_protein.json` | SNPImpact, SNPFold, SNPFunction | each gene's canonical-protein domains |
@@ -266,7 +266,7 @@ Static files under `SNPTools/`, loaded on demand and cached by `js/data.js` and 
 | `data/structures/{alphafold,boltz,esmfold}/structure-<gene>.js` | SNPFold | per-gene model with pLDDT, secondary structure and domains (`window.SNPFOLD_STRUCT` / `SNPFOLD_PDB`) |
 | `data/results.sites.tsv`, `data/sites/by_gene/` (`make sites-split`), `data/B73_iupred2a_data_*` | SNPFold | InterProScan residue sites (the whole table, and one file per gene with a MANIFEST.json, which SNPFold prefers); IUPred2A disorder |
 | `data/function/annotations/<gene>.json` | SNPFunction | local functional annotation (fallback for the GO / pathway views; its GO is computational, see `data/function/README.md`) |
-| `data/traits/zmgrin2026.traits.json` | SNPTrait | GRIN trait summaries per line |
+| `data/traits/zmgrin2026.traits.json` | Accession Explorer | GRIN trait summaries per line |
 | `data/geo/countries.geo.json`, `admin1_na.geo.json` | SNPGeo | Natural Earth base maps |
 | `data/gwas/` | GWAS Explorer | published NAM GWAS results + `manifest.json` (in git) |
 | `distance/zmgrin2026/` | SNPCompare, SNPTree | genome-wide IBS matrices (`similarity*.csv`, `missing_pct*.csv`, `ids.txt`) and trees |
@@ -401,7 +401,7 @@ make test PHP_BIN=/path/to/php PYTHON_PATH=/path/to/python
   `data/gwas/manifest.json`.
 - Base maps: Natural Earth (public domain).
 
-<!-- TODO: add the preferred citation for SNPTools itself. -->
+<!-- TODO: add the preferred citation for SNPToolbox itself. -->
 
 ---
 

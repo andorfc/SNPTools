@@ -11,7 +11,7 @@ example files (structure) and against an independent recomputation (numbers).
      region record, and matches a sample column of the test VCFs.
   3. Numbers: per-site, per-country counts produced by the fusarium snpgeo.js
      aggregateGeoData() (+ proposed patch) in smoke_results.json are recomputed
-     here directly from the VCF text and SNPGEO_REGIONS; SNPTrait facet counts and
+     here directly from the VCF text and SNPGEO_REGIONS; Accession Explorer facet counts and
      one compound filter are recomputed from the sample manifest + catalogue.
 
 usage: python3 validate_maize_port.py <repoRoot> <portOut> <smoke_results.json> <vcf.gz>...
@@ -84,7 +84,7 @@ check(all(list(a)[:7] == BASE for a in f_acc), "fusarium accessions start with t
 check(all(list(a)[:7] == BASE for a in m_acc), "maize accessions start with the same 7 base keys in the same order")
 check(all(isinstance(a["rep"], int) and isinstance(a["reps"], int) for a in m_acc), "rep/reps are integers")
 check(all(isinstance(v, str) for a in m_acc for k, v in a.items() if k not in ("rep", "reps", "namFounder")),
-      "all maize metadata values are scalar strings (SNPTrait facet matching is string equality)")
+      "all maize metadata values are scalar strings (Accession Explorer facet matching is string equality)")
 fsk = trait_schema_js(f"{REPO}/fusarium/js/snptrait.js")
 check(set(m_sch) == fsk, f"SNPTRAIT_SCHEMA keys == fusarium TRAIT_SCHEMA keys ({sorted(fsk)})")
 check(all(isinstance(f, list) and len(f) == 2 for f in m_sch["facets"] + m_sch["columns"]), "facets/columns are [key,label] pairs")
@@ -130,14 +130,14 @@ prop = smoke["maize_proposed"]
 man = {r["sample_id"]: r for r in manifest}
 acc_by = {a["id"]: a for a in m_acc}
 fc = prop["trait"]["facetCounts"]
-check(fc["panel"] == dict(Counter(r["primary_panel"] for r in manifest)), "SNPTrait panel facet counts == manifest primary_panel counts")
+check(fc["panel"] == dict(Counter(r["primary_panel"] for r in manifest)), "Accession Explorer panel facet counts == manifest primary_panel counts")
 for k in ("inNAM", "inAmes282", "inWiDiv"):
     col = "pop_" + k[2:]
     exp = Counter("yes" if man[i][col] == "True" else "no" for i in ids)
-    check(fc[k] == dict(exp), f"SNPTrait {k} facet counts == manifest {col}")
+    check(fc[k] == dict(exp), f"Accession Explorer {k} facet counts == manifest {col}")
 for k in ("subpop", "country", "kernelType", "cobColor"):
     exp = Counter(acc_by[i].get(k, "Unknown") for i in ids)
-    check(fc[k] == dict(exp), f"SNPTrait {k} facet counts == catalogue values (Unknown for absent)")
+    check(fc[k] == dict(exp), f"Accession Explorer {k} facet counts == catalogue values (Unknown for absent)")
 exp_f = sorted(i for i in ids if acc_by[i].get("subpop") == "SS" and acc_by[i].get("inAmes282") == "yes"
                and acc_by[i].get("kernelType") == "Dent")
 check(prop["trait"]["filterSS_Ames_Dent"] == exp_f, f"compound filter SS & MAP & Dent: {len(exp_f)} samples, same ids")

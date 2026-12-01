@@ -1,5 +1,5 @@
 /* =====================================================================
- *  paneffect-engine.js — native PanEffect engine for SNPTools.
+ *  paneffect-engine.js — native PanEffect engine for SNPToolbox.
  *
  *  PanEffect's scripts (support.js, genome.js, pan.js, dom.js, main.js) are
  *  classic scripts, so they all share ONE global scope. This engine (also a
@@ -34,7 +34,7 @@
 
   /* ---------------- fetch rebaser -------------------------------------
      Rewrites only relative paths whose first segment is a known PanEffect
-     data directory, so SNPTools' own requests are never touched. */
+     data directory, so SNPToolbox's own requests are never touched. */
   function normalizeBase(b) {
     b = String(b || './paneffect/');
     if (b.slice(-1) !== '/') b += '/';
@@ -297,7 +297,7 @@
      Two schemes:
        'classic'  — delegates to the real colorScale / colorScalePan from
                     support.js, so it is byte-identical to the original.
-       'snptools' — the damage-score scale every SNPMaize tool shares
+       'snptools' — the damage-score scale every Maize SNPToolbox tool shares
                     (scoreRampRGB, data.js): ColorBrewer RdYlBu, blended
                     smoothly, red -> pale yellow -> blue with no green.
 
@@ -488,7 +488,7 @@
     return '' +
       '<div class="pe-scheme" id="pe-scheme' + sfx + '">' +
         '<span class="pe-scheme-lab">Colour scheme</span>' +
-        '<label><input type="radio" name="' + name + '" value="snptools" checked> SNPMaize</label>' +
+        '<label><input type="radio" name="' + name + '" value="snptools" checked> Maize SNPToolbox</label>' +
         '<label><input type="radio" name="' + name + '" value="classic"> Classic</label>' +
       '</div>';
   }

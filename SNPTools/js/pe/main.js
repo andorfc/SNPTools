@@ -366,7 +366,7 @@ async function fetchPfamData(transcript) {
     }
 }
 
-// ===== Native SNPTools entry point =====================================
+// ===== Native SNPToolbox entry point =====================================
 // The engine sets the shared globals (main_id, main_option, gene_model,
 // transcript, protein, can_flag, currentESM) then calls runPanEffect().
 // No URL, tab, or localStorage coupling — the panel drives view selection.

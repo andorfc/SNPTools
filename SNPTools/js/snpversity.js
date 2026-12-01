@@ -24,7 +24,7 @@ Data.defaultSelectionFor(S.dataset).forEach(id=>S.selected.add(id));
 S.chr='chr6'; S.start=115182677; S.end=115191578;
 
 /* ================= SNPVERSITY PAGE ================= */
-/* Other tools (SNPTrait, SNPGeo, SNPFold dataset pills) set S.dataset directly.
+/* Other tools (Accession Explorer, SNPGeo, SNPFold dataset pills) set S.dataset directly.
    Rebind this page's catalogue when that happened, otherwise an inbound
    hand-off is resolved against the previous dataset's accessions and every
    id is reported missing. Data.accessionsFor() caches one array per family,
@@ -398,7 +398,7 @@ function alleleTT(seq,label){
 }
 /* ---- step 3: the selection, quick picks, and the full selector in a drawer ----
    SNPVersity no longer carries its own browser of the catalogue (it was a list of projects of
-   accession chips, a lesser copy of SNPTrait). "Browse & filter lines…" opens SNPTrait over the
+   accession chips, a lesser copy of Accession Explorer). "Browse & filter lines…" opens Accession Explorer over the
    page (TraitDrawer, js/snptrait.js) on a draft of this selection; Apply writes it back. Step 3
    keeps the quick jobs: what is selected (count, panel mix, chips), one-click picks, and a
    pasted or uploaded list (below). */
@@ -447,7 +447,7 @@ function renderAccPicker(){
   if(typeof Handoff!=='undefined') Handoff.sync();
   renderAccList(); renderSelected();
 }
-/* The drawer: SNPTrait on a draft of the selection. */
+/* The drawer: Accession Explorer on a draft of the selection. */
 function openLineSelector(){
   if(typeof TraitDrawer==='undefined'){ go('snptrait'); return; }
   TraitDrawer.open({dataset:S.dataset, selected:[...S.selected], title:'Choose accessions for SNPVersity',
@@ -742,7 +742,7 @@ function injectVersityCSS(){
     .from-fn .mono{font-family:var(--mono)}
     .from-fn-acts{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .from-fn .ho-hint{color:#4a6ca8}
-    /* step 3 (selection summary + quick picks; the full selector is SNPTrait's drawer) */
+    /* step 3 (selection summary + quick picks; the full selector is Accession Explorer's drawer) */
     .acc2{padding:16px 20px;display:flex;flex-direction:column;gap:13px;min-width:0}
     .acc2-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
     .acc2-count{flex:1;min-width:180px}
@@ -818,7 +818,7 @@ function noticeCard(title, body){
     <h3 style="font-family:var(--disp);margin:0 0 8px">${title}</h3>
     <p style="color:var(--muted);margin:0 auto;max-width:560px">${body}</p></div>`;
 }
-/* The query a result answers. The region form and the dataset (picked here, or in SNPTrait,
+/* The query a result answers. The region form and the dataset (picked here, or in Accession Explorer,
    SNPFold or SNPFunction) can move on after a run; the table, its links and every hand-off
    follow what was queried, not what the form says now. A result built outside runQuery
    (the test harness) has no record and reads the current form. */
@@ -925,7 +925,7 @@ function sendGate(tool){
       ? {ok:false, msg:'Selected data too large for SNPCompare - choose a smaller region, a lower-density SNP set, or fewer accessions'}
       : {ok:true};
   if(tool==='geo')
-    return !(typeof SNPTools!=='undefined' && SNPTools.registry && SNPTools.registry.snpgeo)
+    return !(typeof SNPToolbox!=='undefined' && SNPToolbox.registry && SNPToolbox.registry.snpgeo)
       ? {ok:false, msg:'SNPGeo is not loaded on this deployment'}
       : (V > 400000 ? {ok:false, msg:'Too many variants for SNPGeo - choose a smaller region'} : {ok:true});
   return {ok:true};
@@ -1370,4 +1370,4 @@ function setPage(p){S.page=p;renderTable();document.querySelector('.tbl-wrap').s
 
 
 /* register with the suite shell */
-SNPTools.register('snpversity', { render(){ renderVersity(); } });
+SNPToolbox.register('snpversity', { render(){ renderVersity(); } });

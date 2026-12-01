@@ -1,5 +1,5 @@
 /* =====================================================================
- *  snptrait.js — SNPTrait = metadata selector ("Line Selector" on maize).
+ *  snptrait.js — Accession Explorer = metadata selector ("Line Selector" on maize).
  *  Registers 'snptrait'. Lets the user filter and select samples by
  *  metadata, then hand the selected set to SNPVersity to build a VCF.
  *
@@ -81,7 +81,7 @@ function traitHasSchema(dataset){
    their isolate wording. A deployment can override per family through
    window.SNPTRAIT_ORGANISM[family] = {kicker, title, one, many, exportBase}. */
 const TRAIT_ORGANISM = {
-  _default:    {kicker:'LINE SELECTOR',   title:'Select maize lines by metadata',       one:'line',    many:'lines',    exportBase:'selected_lines'},
+  _default:    {kicker:'LINE SELECTOR',   title:'Explore and select maize lines by metadata and phenotypes', one:'line',    many:'lines',    exportBase:'selected_lines'},
   graminearum: {kicker:'STRAIN SELECTOR', title:'Select Fusarium isolates by metadata', one:'isolate', many:'isolates', exportBase:'selected_strains'},
 };
 TRAIT_ORGANISM.vert7600 = TRAIT_ORGANISM.vertMRC826 = TRAIT_ORGANISM.graminearum;
@@ -102,7 +102,7 @@ const TRAIT = {
   specs:new Map(),    // column key -> column description (traitColSpec), cached
   sort:null,         // {key, dir: 1 | -1}: the table's sort column (rows sort within each group)
   onlySel:false,      // "Selected only": show just the ticked lines
-  mode:'page',        // 'page' (the SNPTrait tool) or 'drawer' (opened over SNPVersity, TraitDrawer)
+  mode:'page',        // 'page' (the Accession Explorer tool) or 'drawer' (opened over SNPVersity, TraitDrawer)
   traitData:{},       // family -> parsed data/traits/<family>.traits.json | null (absent) | 'loading'
 };
 
@@ -256,7 +256,7 @@ function traitMatchExcept(r, skip){
 function traitVisible(){ return TRAIT.rows.filter(traitMatch); }
 
 /* ================= PAGE ================= */
-SNPTools.register('snptrait', { render: renderTrait });
+SNPToolbox.register('snptrait', { render: renderTrait });
 
 function renderTrait(){
   injectTraitCSS();
@@ -266,14 +266,21 @@ function renderTrait(){
   const p = document.getElementById('page');
   p.className = 'page fade';
   const dsName = (Data.datasets().find(d=>d.id===S.dataset)||{}).name || S.dataset;
+  /* GRIN-linked datasets (their schema maps fields to GRIN descriptors) get the GRIN wording and
+     the note on GRIN phenotypes; other datasets with metadata say "metadata", and none without. */
+  const grin = TRAIT.hasMeta && !!(sc.grinFields && Object.keys(sc.grinFields).length);
+  const by = !TRAIT.hasMeta ? '' : grin ? ', by their metadata and phenotypes from GRIN and published literature' : ', by their metadata';
   p.innerHTML = `
     <div class="sec"><div class="bar"></div><div style="width:100%">
       <div class="n">${escT(TRAIT.org.kicker)}</div>
       <h2>${escT(TRAIT.org.title)}</h2>
-      <p>An interactive catalogue of the ${escT(TRAIT.org.many)} in <b>${escT(dsName)}</b>, grouped by ${escT(sc.groupLabel)}.
-         Filter with the facets or the search box, batch-select, then send the selection to SNPVersity to build a VCF.
-         Click a column heading to sort by it, or its &#9662; to sort and filter by its values, as in Excel;
-         <b>Add/Remove Columns</b> changes the table (line details and GRIN traits), and <b>Download table</b> saves what you built.</p>
+      <p>Explore the ${escT(TRAIT.org.many)} of <b>${escT(dsName)}</b>, grouped by ${escT(sc.groupLabel)}${by}.
+         Filter with checkboxes for categorical traits, ranges for continuous ones, or the search box.
+         Click a column heading to sort by it, or its &#9662; to sort and filter by its values, as in a spreadsheet.
+         <b>Add/Remove Columns</b> chooses the table’s columns, <b>Download table</b> saves it, and
+         <b>Send to SNPVersity</b> hands your selection over to build a VCF.</p>
+      ${grin ? `<p class="trait-grin-note"><em>Note</em>: GRIN phenotype scoring was conducted across multiple environments and,
+         in many cases, a given accession was measured only once; these values should be treated only as a general overview.</p>` : ''}
     </div></div>
 
     <div class="ds-picker" id="traitDsPicker"></div>
@@ -290,7 +297,7 @@ function renderTrait(){
   traitRenderRunbar();
 }
 
-/* Facets, search, quick selections and the grouped table: the same markup on the SNPTrait
+/* Facets, search, quick selections and the grouped table: the same markup on the Accession Explorer
    page and in the drawer SNPVersity opens over itself (TraitDrawer below). */
 function traitShellHTML(){
   const sc = TRAIT.schema;
@@ -1099,7 +1106,7 @@ function traitOpenSend(){
       <div class="trait-send-head"><h3 id="traitSendTitle">Send to SNPVersity</h3>
         <button type="button" class="trait-send-x" onclick="traitCloseSend()" aria-label="Close">&times;</button></div>
       <div class="trait-send-body">
-        <div class="trait-send-what"><b>${c.n}</b> ${unit} selected in SNPTrait</div>
+        <div class="trait-send-what"><b>${c.n}</b> ${unit} selected in Accession Explorer</div>
         <label class="trait-send-check"><input type="checkbox" id="traitSendReplace" checked onchange="traitSendPick(this)">
           <span>Send ${unit} — replace the <b>${c.current}</b> ${accs(c.current)} currently selected in SNPVersity</span></label>
         <label class="trait-send-check"><input type="checkbox" id="traitSendAdd" onchange="traitSendPick(this)">
@@ -1142,7 +1149,7 @@ function traitSendToVersity(mode){
   if(!ids.length) return;
   const merge = mode==='add' ? 'add' : 'replace';
   const payload={dataset:TRAIT.dataset||S.dataset, accessions:ids, merge,
-                 from:'SNPTrait', note:`${ids.length} ${traitUnit(ids.length)} selected in SNPTrait`};
+                 from:'Accession Explorer', note:`${ids.length} ${traitUnit(ids.length)} selected in Accession Explorer`};
   if(typeof Handoff!=='undefined' && Handoff.toVersity){ Handoff.toVersity(payload); return; }
   if(typeof window.versityRequest==='function'){ window.versityRequest(payload); return; }
   S.selected = merge==='add' ? new Set([...S.selected, ...ids]) : new Set(ids);
@@ -1272,10 +1279,10 @@ function traitDownloadGo(){
 }
 
 /* =====================================================================
- *  TraitDrawer -- SNPTrait opened over SNPVersity to edit its selection in
+ *  TraitDrawer -- Accession Explorer opened over SNPVersity to edit its selection in
  *  place: the same facets, trait ranges, search and grouped table, on a DRAFT
  *  of the selection it is given. Apply hands the draft to opts.onApply; Cancel,
- *  Escape and the backdrop drop it. While the drawer is open the SNPTrait
+ *  Escape and the backdrop drop it. While the drawer is open the Accession Explorer
  *  page's own state (its selection and filters) is set aside and put back on
  *  close, and the drawer keeps its own filters between openings (per dataset).
  *
@@ -1301,7 +1308,7 @@ const TraitDrawer = (function(){
     const ds = opts.dataset || S.dataset;
     if (TRAIT.dataset !== ds) traitLoad(ds);
     pageState = take();
-    /* Opened from the SNPTrait page itself (the top bar's selection chip): the page and the
+    /* Opened from the Accession Explorer page itself (the top bar's selection chip): the page and the
        drawer use the same element ids, so the page's nodes wait outside the document. */
     const page = document.getElementById('page');
     if (page && page.querySelector('#traitGrid')){
@@ -1386,6 +1393,7 @@ function injectTraitCSS(){
   .ds-pill.on{border-color:var(--blue-600);color:var(--blue-600);background:#eef4ff}
   .ds-pill.on .dot{background:var(--blue-600)}
   .trait-note{background:#fff8ec;border:1px solid #f0dcae;color:#8a6d1e;border-radius:9px;padding:9px 12px;font-size:12.5px;margin:10px 0}
+  .sec p.trait-grin-note{margin-top:8px}
   .trait-shell{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
   /* minmax(0,1fr), not 1fr: a 1fr track is at least as wide as its content, and a filtered table
      made the whole page 730-1,016 px wide on a 375 px phone */
@@ -1529,7 +1537,7 @@ function injectTraitCSS(){
   .tg-table tr.on .cb svg{opacity:1}
   .trait-empty{padding:26px;text-align:center;color:var(--faint);border:1px dashed var(--line);border-radius:10px}
   .qbtn.on{background:#eef4ff;border-color:var(--blue-600,#2563eb);color:var(--blue-600,#2563eb)}
-  /* drawer: SNPTrait over SNPVersity (TraitDrawer) */
+  /* drawer: Accession Explorer over SNPVersity (TraitDrawer) */
   body.tdr-lock{overflow:hidden}
   .tdr-backdrop{position:fixed;inset:0;background:rgba(10,15,28,.38);z-index:60}
   .tdr{position:fixed;top:0;right:0;bottom:0;width:min(1180px,calc(100vw - 56px));background:var(--paper);z-index:61;

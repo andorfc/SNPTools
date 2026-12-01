@@ -18,14 +18,14 @@ def check(ok, msg):
 if not P:
     print('FAIL no permalinks scenario in results.json'); sys.exit(1)
 b = P['boot']
-check(b['hash'] == '#snpversity' and b['tool'] == 'snpversity' and b['title'] == 'SNPMaize · SNPVersity',
+check(b['hash'] == '#snpversity' and b['tool'] == 'snpversity' and b['title'] == 'Maize SNPToolbox · SNPVersity',
       f"first load: {b['hash']}, title \"{b['title']}\"")
 c = P['curate']
-check(c['hash'] == '#snpcurate/SC0003' and c['title'].startswith('SNPMaize · SNPCurate · DGAT1-2'),
+check(c['hash'] == '#snpcurate/SC0003' and c['title'].startswith('Maize SNPToolbox · SNPCurate · DGAT1-2'),
       f"an open record writes its hash: {c['hash']}, title \"{c['title']}\"")
 f = P['func']
 check(f['tool'] == 'snpfunction' and f['hash'] == '#snpfunction/Zm00001eb277490' and f['gene'] == 'Zm00001eb277490'
-      and f['title'] == 'SNPMaize · SNPFunction · Zm00001eb277490',
+      and f['title'] == 'Maize SNPToolbox · SNPFunction · Zm00001eb277490',
       f"a pasted #snpfunction/<gene> opens the gene: tool {f['tool']}, gene box {f['gene']!r}, title \"{f['title']}\"")
 k = P['back']
 check(k['tool'] == 'snpcurate' and k['record'] is False and k['hash'] == '#snpcurate',
@@ -34,7 +34,7 @@ v = P['versity']
 q = v.get('q') or {}
 check(v['tool'] == 'snpversity' and (q.get('dataset'), q.get('chr'), q.get('lo'), q.get('hi')) == ('zmgrin2026_imp', 'chr4', 46648300, 46648450)
       and v['hash'] == '#snpversity?ds=zmgrin2026_imp&chr=chr4&start=46648300&end=46648450' and (v.get('n') or 0) >= 1
-      and v['title'].startswith('SNPMaize · SNPVersity · chr4:'),
+      and v['title'].startswith('Maize SNPToolbox · SNPVersity · chr4:'),
       f"#snpversity?ds=&chr=&start=&end= runs the query: {q}, {v.get('n')} rows, hash {v['hash']}, title \"{v['title']}\"")
 r = P['rerun']
 check(r['requests'] == v['requests'] and r['tool'] == 'snpversity',
