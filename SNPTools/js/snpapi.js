@@ -24,14 +24,14 @@ const SNPApi = (function () {
   /* ---- the methods (MCP "tools"), as mcp.php serves them ---- */
   const METHODS = [
     ['snpmaize_datasets', 'The release, the two variant sets, site-QC codes and rule, line-QC classes, the AI scores and the composite/tier calibration, registry counts, GRIN trait descriptor keys, GWAS studies, caps and naming conventions. Call it first when unsure what a field means.', 'none'],
-    ['snpmaize_lines', 'Lines matching passport facets, a name query and/or a GRIN trait value or range, with facet counts and the trait’s panel-wide distribution.', 'query, subpop, country, state, panel, kernel_type, improvement, era, species, trait, trait_value, trait_min, trait_max, limit'],
+    ['snpmaize_lines', 'Lines matching passport facets, a name query and/or a GRIN trait value or range, with facet counts and the trait’s panel-wide distribution.', 'query, pedigree, subpop, country, state, panel, kernel_type, improvement, era, species, trait, trait_value, trait_min, trait_max, limit'],
     ['snpmaize_line', 'One line: passport, every GRIN trait decoded, line QC, NAM founder status, and the curated alleles it carries.', 'line'],
     ['snpmaize_variants', 'The sites of a gene or region with consequence, AI scores, composite, percentile, tier, MAF, max R², carrier counts and site QC; filters; optionally only sites carried by given lines.', 'gene or region, flank, dataset, consequence, tier, qc, min_maf, lines, gene_only, sort, limit'],
     ['snpmaize_gene', 'One gene: coordinates, site counts by QC, class and tier, its TOP/HIGH variants, registry alleles, GWAS hits within 10 kb, and links to SNPFunction, SNPFold, SNPGeo and PanEffect.', 'gene, dataset'],
     ['snpmaize_carriers', 'One site: annotation, genotype counts, carriers with passport, breakdown by subpopulation and country, B73’s genotype, registry entry, and a GRIN trait by genotype class.', 'site or curated, ref, alt, dataset, trait, limit'],
     ['snpmaize_curated', 'The SNPCurate registry: one record, or the list filtered by gene, text, mark (gold, silver, white) or role.', 'id, gene, query, mark, role, limit'],
     ['snpmaize_alleles', 'Genotypes of chosen lines (or the 26 NAM founders) at chosen sites, with a favorable-allele call per line for curated sites.', 'lines or founders, sites, dataset'],
-    ['snpmaize_similarity', 'Identity-by-state: genome-wide nearest lines from the precomputed matrix, or computed within a gene or region (one line against the panel, or all pairs).', 'line, lines, gene, region, mode, sites, top, dataset'],
+    ['snpmaize_similarity', 'Identity-by-state, genome-wide from the precomputed matrix or computed within a gene or region: one line against the panel or a subset (line, optionally lines), or all pairs among named lines (lines alone).', 'line, lines, gene, region, flank, mode, sites, top, dataset'],
     ['snpmaize_gwas', 'The GWAS studies in GWAS Explorer; hits in a gene or region, by study or trait; a study’s top hits genome-wide.', 'gene, region, flank, study, trait, significant_only, limit'],
   ];
 
@@ -43,11 +43,11 @@ const SNPApi = (function () {
     ['Genes and variants', 'Which coding changes does Mo17 carry in y1 that B73 doesn’t?',
       'snpmaize_variants (gene = y1, lines = Mo17, consequence = missense / lof / splice / indel, qc = all)',
       'The non-synonymous sites where Mo17 carries the alternate allele, each with its tier, composite score, site QC and SNPCurate entry where there is one.'],
-    ['Comparing lines', 'How similar are B73 and B104, and how many SNPs differ between them in r1, wuschel and baby boom?',
-      'maizegdb_resolve on the MaizeGDB MCP · snpmaize_similarity (genome and region modes) · snpmaize_variants (each gene, lines = B104 and B73)',
-      'Genome-wide IBS for the pair, then per gene the number of differing sites by class. The gene names are turned into B73 v5 IDs with the MaizeGDB server first.'],
+    ['Comparing lines', 'How similar are B73 and B104, and how many SNPs differ between them in r1 and wus2?',
+      'maizegdb_resolve on the MaizeGDB MCP (r1 = Zm00001eb429330, wus2 = Zm00001eb433010) · snpmaize_similarity (lines = B73 and B104, genome-wide, then with gene = each gene) · snpmaize_variants (each gene, lines = B104 and B73)',
+      'Genome-wide IBS for the pair, then per gene the IBS and the number of differing sites by class. The gene names are turned into B73 v5 IDs with the MaizeGDB server first.'],
     ['Comparing lines', 'Find a GRIN accession closely related to B73 that has red pericarp.',
-      'snpmaize_lines (trait = PERICARP-COLOR, value = Red) · snpmaize_similarity · snpmaize_line · snpmaize_carriers (SC0019)',
+      'snpmaize_lines (trait = PERICARP-COLOR, trait_value = Red) · snpmaize_similarity (line = B73, lines = the red-pericarp lines) · snpmaize_line · snpmaize_carriers (SC0019)',
       'The red-pericarp lines ranked by IBS with B73, with passport details and caveats where the pedigree and the genotype disagree.'],
     ['Germplasm and traits', 'Which lines have the heaviest kernels?',
       'snpmaize_lines (trait = KERNEL-WEIGHT-1000, trait_min = 400, then 360)',
@@ -56,8 +56,8 @@ const SNPApi = (function () {
       'snpmaize_carriers (SC0002, trait = ENDOSPERM-COLOR)',
       'Genotype counts by GRIN endosperm colour and allele frequency by subpopulation. A description of the panel, not an association test.'],
     ['GWAS', 'Are there flowering-time GWAS hits on chr10?',
-      'snpmaize_gwas (study list, then each flowering study) · maizegdb_region on the MaizeGDB MCP · snpmaize_variants (cct1, tier ≥ HIGH)',
-      'Per-study hit counts and best hits on chr10, the genes under the main peak, and the coding variants of the candidate gene.'],
+      'snpmaize_gwas (no arguments for the study list, then study = each flowering study with limit = 500, keeping hits where chr = chr10) · maizegdb_region on the MaizeGDB MCP · snpmaize_variants (gene = Zm00001eb418700 for cct1, consequence = missense / lof / splice / indel)',
+      'Per-study hit counts and best hits on chr10, the genes under the main peak, and the coding variants of the candidate gene. There is no chromosome filter (regions are capped at 250 kb), so the chr10 hits are picked out of each study’s genome-wide top hits.'],
     ['NAM founders', 'Which NAM founders carry the favorable alleles at y1 T344N and lcyE D70E?',
       'snpmaize_alleles (sites = SC0002, SC0004; founders = true)',
       'The 26 founders split into those carrying both favorable alleles, one, or neither.'],
@@ -104,7 +104,10 @@ def snpmaize(method, **args):
 
 # the NAM founders' genotypes at two curated carotenoid alleles
 a = snpmaize("snpmaize_alleles", founders=True, sites=["SC0002", "SC0004"])
-print(json.dumps(a, indent=2)[:2000])`,
+for site in a["sites"]:
+    print(site["curated"]["id"], site["curated"]["label"])
+    for line, gt in site["genotypes"].items():
+        print("   ", line, gt, "favorable:", (site["favorable_carry"] or {}).get(line))`,
     r:
 `library(httr2)
 
@@ -140,7 +143,13 @@ a <- snpmaize("snpmaize_alleles", founders = TRUE, sites = list("SC0002", "SC000
      --form-string chr=chr4 --form-string start=46647932 --form-string end=46652896 \\
      --form-string dataSet=zmgrin2026_imp \\
      --form-string 'genotypes=["ZmG_B73","ZmG_Mo17"]'
-# -> {"status":"success","outFile":"./vcf/snpv_....vcf.gz","variants":88,...}`,
+# -> {"status":"success","outFile":"./vcf/snpv_....vcf.gz","variants":88,...}
+
+# download it: the site address plus outFile without the leading ./
+curl -s -O ${SITE}vcf/snpv_....vcf.gz`,
+    maizegdb:
+`curl -s ${MAIZEGDB_API}/v1/records/gene/r1
+# -> {"data":{"id":"Zm00001eb429330","attributes":{"symbol":"r1",...},...},...}`,
     claudeCode:
 `claude mcp add --transport http snpmaize ${API_URL}
 claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
@@ -241,6 +250,9 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
         ${code(SNIP.curlList, 'shell')}
         <h3 class="api-sub">Call one</h3>
         ${code(SNIP.curlCall, 'shell')}
+        <p class="hp-fine">The shell examples are for bash or zsh (macOS, Linux, Git Bash or WSL on Windows). Windows
+          PowerShell changes the quoting and line continuations, so the requests arrive malformed there; on Windows, use
+          Git Bash or WSL, or the Python and R wrappers below.</p>
         <p class="hp-fine">The API covers the MaizeGDB GRIN-linked 2026 release: 933 lines, each a USDA GRIN accession,
           called at about 46 million B73 v5 sites, with AI damage scores, site QC, GRIN passport and trait data, the
           SNPCurate registry, identity-by-state and the published GWAS.</p>
@@ -321,10 +333,18 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
         <div class="hp-h"><span class="hp-n">07</span><h2>The companion MaizeGDB API</h2></div>
         <p class="hp-lead">The SNPToolBox API holds variants, lines and traits. Gene records, gene names, sequences,
           expression, GO terms, QTL and literature live at MaizeGDB, which has its own API and MCP server. Use it to
-          turn a gene name such as “wuschel” or “baby boom” into a B73 v5 gene model ID, then ask for that gene’s
+          turn a gene name such as “r1” or “wus2” into a B73 v5 gene model ID, then ask for that gene’s
           variants here.</p>
         ${urlRow('MaizeGDB API', MAIZEGDB_API)}
         ${urlRow('MaizeGDB MCP', MAIZEGDB_MCP)}
+        <p class="api-p">A gene record accepts a gene model ID, a classical symbol (r1, cct1), a full gene name or a
+          synonym, and its <code>data.id</code> is the B73 v5 gene model ID to use here:</p>
+        ${code(SNIP.maizegdb, 'shell')}
+        <p class="api-p">Gene names and synonyms are curated from the literature, so they are not always one-to-one: a
+          name can be used for more than one gene. Check the <code>symbol</code> and <code>full_name</code> that come back before you use the ID,
+          and once you know the gene you mean, use its gene model ID. A name that matches no symbol or synonym returns
+          404; search for it on the MaizeGDB site (or with <code>maizegdb_search</code> on the MaizeGDB MCP) and choose
+          among the genes it finds.</p>
       </section>
 
       <section id="api-other" class="hp-sec">
@@ -336,7 +356,7 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
           <tbody>
             <tr><td class="hp-mono"><b>processForm.php</b></td>
               <td>POST form fields <code>chr</code>, <code>start</code>, <code>end</code>, <code>dataSet</code> (zmgrin2026_imp or zmgrin2026_hq) and <code>genotypes</code> (a JSON array of line IDs such as ZmG_B73)</td>
-              <td>JSON with <code>status</code>, <code>outFile</code> (the path of a gzip-compressed VCF, kept for 24 hours) and <code>variants</code>. This is how SNPVersity builds its VCF.</td></tr>
+              <td>JSON with <code>status</code>, <code>outFile</code> (the path of a gzip-compressed VCF relative to the site, kept for 24 hours; download it from <code>${esc(SITE)}</code> plus that path without the leading <code>./</code>) and <code>variants</code>. This is how SNPVersity builds its VCF.</td></tr>
             <tr><td class="hp-mono"><b>lookupGeneModel.php</b></td>
               <td>GET <code>?geneModelId=Zm00001eb175150</code></td>
               <td>JSON with <code>chromosome</code>, <code>start</code>, <code>end</code> and <code>ID</code>; an unknown ID returns <code>"id":"empty"</code>.</td></tr>

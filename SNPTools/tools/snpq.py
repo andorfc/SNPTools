@@ -48,7 +48,11 @@ CLASSES = ('missense', 'lof', 'splice', 'indel', 'syn', 'other')
 TIERS = ('TOP', 'HIGH', 'MODERATE', 'LOW')
 QC_SETS = {'usable': ('PASS', 'HET_ELEVATED'), 'pass': ('PASS',),
            'all': ('PASS', 'HET_ELEVATED', 'HET_ONLY', 'HET_EXCESS', 'NO_CARRIER')}
-PANELS = {'nam': 'inNAM', 'ames282': 'inAmes282', 'widiv': 'inWiDiv'}
+PANELS = {'nam': 'inNAM', 'map': 'inAmes282', 'widiv': 'inWiDiv'}
+# The catalog stores the MAP panel as "Ames282" (and the flag inAmes282); the API names it MAP, as the pages do.
+PANEL_NAME = {'Ames282': 'MAP'}
+PASSPORT_KEY = {'inAmes282': 'inMAP'}
+def panel_name(p): return PANEL_NAME.get(p, p)
 PASSPORT = ('id', 'label', 'strain', 'grin', 'genotypeId', 'run', 'namFounder', 'panel', 'inNAM', 'inAmes282', 'inWiDiv',
             'country', 'state', 'originType', 'improvement', 'pedigree', 'subpop', 'era', 'species', 'kernelType',
             'cobColor', 'kernelColor', 'nTraits')
@@ -170,8 +174,8 @@ def line_qc_of(sid):
 
 def line_brief(a):
     return {'id': a['id'], 'label': a.get('label'), 'grin': a.get('grin'), 'subpop': a.get('subpop'), 'country': a.get('country'),
-            'kernel_type': a.get('kernelType'), 'panel': a.get('panel'),
-            'panels': [n for n, k in (('NAM', 'inNAM'), ('Ames282', 'inAmes282'), ('WiDiv', 'inWiDiv')) if a.get(k) == 'yes'],
+            'kernel_type': a.get('kernelType'), 'panel': panel_name(a.get('panel')),
+            'panels': [n for n, k in (('NAM', 'inNAM'), ('MAP', 'inAmes282'), ('WiDiv', 'inWiDiv')) if a.get(k) == 'yes'],
             'nam_founder': a.get('namFounder'), 'line_qc': line_qc_of(a['id'])}
 
 
@@ -451,7 +455,8 @@ def t_lines(args, site):
     desc = find_descriptor(args['trait']) if args.get('trait') else None
     tval = args.get('trait_value')
     tmin, tmax = arg_float(args, 'trait_min'), arg_float(args, 'trait_max')
-    panel = arg_enum(args, 'panel', ['NAM', 'Ames282', 'WiDiv'])
+    if str(args.get('panel') or '').strip().lower() == 'ames282': args = dict(args, panel='MAP')   # the catalog's name, still accepted
+    panel = arg_enum(args, 'panel', ['NAM', 'MAP', 'WiDiv'])
     filters = {k: str(args[k]).strip() for k in ('subpop', 'country', 'kernel_type', 'improvement', 'era', 'species', 'state') if args.get(k)}
     key_of = {'kernel_type': 'kernelType'}
     pedigree = str(args.get('pedigree', '')).lower() in ('1', 'true', 'yes')
@@ -495,7 +500,7 @@ def t_line(args, site):
     a = one_line(args.get('line') or args.get('name') or args.get('id'))
     s = traits()['samples'].get(a['id']) or {}
     tr = [trait_value(k, v) for k, v in sorted((s.get('traits') or {}).items())]
-    out = {'line': line_brief(a), 'passport': {k: a.get(k) for k in PASSPORT if a.get(k) not in (None, '')},
+    out = {'line': line_brief(a), 'passport': {PASSPORT_KEY.get(k, k): (panel_name(a.get(k)) if k == 'panel' else a.get(k)) for k in PASSPORT if a.get(k) not in (None, '')},
            'is_nam_founder': bool(a.get('namFounder')), 'traits': tr, 'n_traits': len(tr),
            'links': links_for(site, snptrait=route('snptrait'), snpcompare=route('snpcompare'), snpversity=route('snpversity'))}
     if a.get('grin'): out['links']['grin_search'] = GRIN_SEARCH + a['grin'].replace(' ', '%20')
@@ -580,7 +585,8 @@ def t_gene(args, site):
         if row['tier'] in ('TOP', 'HIGH'): top.append(row)
     top.sort(key=lambda x: (0 if x['impact'] == 'HIGH' and x['tier'] == 'TOP' else 1, x['composite'] if x['composite'] is not None else 9e9))
     reg = [{'id': e['id'], 'label': e.get('label'), 'mark': e.get('mark'), 'role': e.get('role'), 'status': e.get('status'), 'trait': e.get('trait'),
-            'favorable': e.get('favorable'), 'site': f"{e['chr']}:{e['pos']} {e['ref']}>{e['alt']}" if e.get('pos') else None,
+            'favorable': e.get('favorable'),
+            'site': (f"{e['chr']}:{e['pos']}" + (f" {e['ref']}>{e['alt']}" if e.get('ref') and e.get('alt') else '')) if e.get('pos') else None,   # white entries may carry a position but no alleles
             'link': (site or '') + route('snpcurate', e['id'])} for e in curate()['entries'] if e.get('gene') == gid]
     gw = gwas_hits({'chrom': chrom, 'start': max(1, gs - 10000), 'end': ge + 10000}, None, None, True, 5)
     out = {'gene': gid, 'symbol': next((e.get('symbol') for e in curate()['entries'] if e.get('gene') == gid and e.get('symbol')), None),
@@ -756,19 +762,27 @@ def t_alleles(args, site):
             'links': links_for(site, snpcurate=route('snpcurate'))}
 
 
-def similarity_row(focal, which):
+def similarity_rows(focals, which):
+    """Rows of the genome-wide IBS matrix for the given line ids, read in one pass -> (ids, {focal: vals})."""
     d = os.path.join(ROOT, 'distance', FAMILY)
     ids = [l.strip() for l in open(os.path.join(d, 'ids.txt')) if l.strip()]
-    if focal not in ids: raise QueryError(f'{focal} is not in the genome-wide IBS set.', 'not_found')
-    k = ids.index(focal)
+    for f in focals:
+        if f not in ids: raise QueryError(f'{f} is not in the genome-wide IBS set.', 'not_found')
+    want = {ids.index(f): f for f in focals}
     csvp = os.path.join(d, 'similarity.csv' if which == 'all' else 'similarity_snp.csv')
     if not os.path.isfile(csvp): raise QueryError('The genome-wide similarity matrix is not installed on this server.', 'unavailable')
+    rows = {}
     with open(csvp) as fh:
         for n, line in enumerate(fh):
-            if n == k:
-                vals = [float(x) for x in line.strip().split(',')]
-                break
-    return ids, vals
+            if n in want:
+                rows[want[n]] = [float(x) for x in line.strip().split(',')]
+                if len(rows) == len(want): break
+    return ids, rows
+
+
+def similarity_row(focal, which):
+    ids, rows = similarity_rows([focal], which)
+    return ids, rows[focal]
 
 
 def t_similarity(args, site):
@@ -776,6 +790,25 @@ def t_similarity(args, site):
     top = arg_int(args, 'top', 20, 1, CAPS['max_top'])
     which = arg_enum(args, 'sites', ['all', 'snp'], 'all')
     cat = catalog()
+    if mode == 'genome' and not (args.get('line') or args.get('focal')):
+        if not args.get('lines'):
+            raise QueryError('Give a focal line (line), or at least two lines (lines) to compare as all pairs.')
+        sub, unresolved = resolve_lines(args['lines'])
+        if len(sub) < 2:
+            raise QueryError('Give at least two lines that resolve, or a focal line (line).' + (f' Unresolved: {", ".join(unresolved)}.' if unresolved else ''),
+                             'not_found' if unresolved else 'invalid_params')
+        ids, rows = similarity_rows(sub, which)
+        pairs = []
+        for i in range(len(sub)):
+            for j in range(i + 1, len(sub)):
+                pairs.append({'a': sub[i], 'b': sub[j], 'ibs_similarity': round(rows[sub[i]][ids.index(sub[j])], 6)})
+        pairs.sort(key=lambda x: -x['ibs_similarity'])
+        ibs = json.load(open(os.path.join(ROOT, 'distance', FAMILY, 'ibs_summary.json'))) if os.path.isfile(os.path.join(ROOT, 'distance', FAMILY, 'ibs_summary.json')) else {}
+        return {'mode': 'genome', 'sites': which, 'sites_compared': ibs.get('sites_all' if which == 'all' else 'sites_snp'),
+                'lines': [line_brief(cat[s]) if s in cat else {'id': s} for s in sub], 'unresolved_lines': unresolved or None,
+                'pairs': pairs[:max(top, 1) * 5] if len(pairs) > top * 5 else pairs, 'n_pairs': len(pairs),
+                'definition': 'genome-wide identity-by-state: 1 - mean allele distance / 2 over sites called in both lines',
+                'links': links_for(site, snpcompare=route('snpcompare'), snptree=route('snptree'))}
     if mode == 'genome':
         focal = one_line(args.get('line') or args.get('focal'))
         ids, vals = similarity_row(focal['id'], which)

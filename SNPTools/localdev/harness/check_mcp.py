@@ -168,8 +168,8 @@ try:
     check(sc.get('ok') and sc['matched'] >= 5 and len(sc['lines']) == 5 and all(l['subpop'] == 'Tropical' and l['trait']['mean'] >= 300 for l in sc['lines'])
           and sc['descriptor']['scale'] == 'numeric' and sc['descriptor']['lines_measured'] > 800,
           f"lines: Tropical with 1000-kernel weight >= 300 g: {sc.get('matched')} matched, descriptor measured on {sc.get('descriptor', {}).get('lines_measured')} lines")
-    st, res, sc = S.call('snpmaize_lines', {'trait': 'Kernel Type', 'trait_value': 'Flint', 'panel': 'Ames282', 'limit': 200})
-    check(sc.get('ok') and sc['matched'] > 0 and all(l['trait']['label'] == 'Flint' and 'Ames282' in l['panels'] for l in sc['lines']),
+    st, res, sc = S.call('snpmaize_lines', {'trait': 'Kernel Type', 'trait_value': 'Flint', 'panel': 'MAP', 'limit': 200})
+    check(sc.get('ok') and sc['matched'] > 0 and all(l['trait']['label'] == 'Flint' and 'MAP' in l['panels'] for l in sc['lines']),
           f"lines: coded descriptor by label + panel: {sc.get('matched')} Flint lines in MAP")
     st, res, sc = S.call('snpmaize_lines', {'query': 'Mo17'})
     check(sc.get('ok') and sc['lines'] and sc['lines'][0]['id'] == 'ZmG_MO17', f"lines: query Mo17 puts Mo17 first ({sc.get('matched')} matched)")
@@ -193,6 +193,12 @@ try:
     check(sc.get('ok') and len(sims) == 3 and sims == sorted(sims, reverse=True) and 0.9 < sims[0] <= 1 and sc['sites_compared'] == 46054265
           and sc['focal']['id'] == 'ZmG_B73' and all(r['line']['id'] != 'ZmG_B73' for r in sc['most_similar']),
           f"similarity genome-wide: B73's nearest {[r['line']['id'] for r in sc.get('most_similar', [])]} {sims}")
+    st, res, sc = S.call('snpmaize_similarity', {'lines': ['B73', 'B104', 'Mo17']})
+    check(sc.get('ok') and sc['mode'] == 'genome' and sc['n_pairs'] == 3 and len(sc['pairs']) == 3
+          and all(0 < p['ibs_similarity'] <= 1 for p in sc['pairs']) and {sc['pairs'][0]['a'], sc['pairs'][0]['b']} == {'ZmG_B73', 'ZmG_B104'},
+          f"similarity genome-wide, all pairs of 3 lines: {[(p['a'], p['b'], p['ibs_similarity']) for p in sc.get('pairs', [])]}")
+    st, res, sc = S.call('snpmaize_similarity', {})
+    check(res.get('isError') and sc['error']['code'] == 'invalid_params', 'similarity with no line or lines: invalid_params')
 
     # ---------------- store-backed tools ----------------
     if not has_store('chr4'):

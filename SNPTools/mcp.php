@@ -325,7 +325,7 @@ final class SnpMcp {
           'pedigree' => self::bool('Also match the query against pedigrees (default false).'),
           'subpop' => self::str('Subpopulation: SS, NSS, IDT, Tropical, Mixed, Broad origin-public, Landrace, Popcorn, Sweet, Z.parviglumis ...'),
           'country' => self::str('Country of origin, e.g. Mexico.'), 'state' => self::str('US state of origin.'),
-          'panel' => self::str('Membership: NAM, MAP or WiDiv.', array('enum' => array('NAM', 'Ames282', 'WiDiv'))),
+          'panel' => self::str('Membership: NAM, MAP or WiDiv.', array('enum' => array('NAM', 'MAP', 'WiDiv'))),
           'kernel_type' => self::str('Dent, Semident, Semiflint, Flint, Pop, Sweet, Floury, Waxy ...'),
           'improvement' => self::str('Improvement status, e.g. Breeding material, Landrace, Cultivar.'),
           'era' => self::str('PublicBreeding, Landrace, ExPVP ...'), 'species' => self::str('Z.mays, Z.parviglumis ...'),
@@ -384,7 +384,7 @@ final class SnpMcp {
           'sites' => self::lst('Registry ids and/or chr:pos:ref:alt sites (at most 50).', 50), 'dataset' => $ds),
         'required' => array('sites')), 'oneOfArgs' => array('lines', 'founders'), 'annotations' => self::ro()),
       array('name' => 'snpmaize_similarity', 'title' => 'Identity-by-state between lines',
-        'description' => 'Genome-wide: the lines most and least similar to a focal line from the precomputed IBS matrix (all sites or SNPs only), optionally within a named subset. In a gene or region: IBS computed from the genotypes for a focal line against the panel or a subset, or all pairs among up to 100 named lines.',
+        'description' => 'Genome-wide: the lines most and least similar to a focal line from the precomputed IBS matrix (all sites or SNPs only), optionally within a named subset, or all pairs among up to 100 named lines. In a gene or region: IBS computed from the genotypes for a focal line against the panel or a subset, or all pairs among up to 100 named lines.',
         'inputSchema' => array('type' => 'object', 'properties' => array(
           'line' => self::str('Focal line.'), 'lines' => self::lst('Lines to compare (subset, or all pairs when no focal line is given; at most 100).', 100),
           'gene' => $gene, 'region' => $region, 'flank' => $flank, 'dataset' => $ds,
