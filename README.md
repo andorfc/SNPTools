@@ -115,7 +115,7 @@ vcf/snpv_*.vcf.gz ─► data.js parses it ─► rows ─► SNPVersity table a
 | --- | --- |
 | **SNPVersity** | The front door. Choose a dataset, an interval or a B73 v5 gene model, and the lines (quick picks, a pasted list of IDs / line names / GRIN accessions, or *Browse & filter*, which opens Accession Explorer over the page). Returns a colour-coded genotype table and a downloadable VCF with predicted effects, Pfam domain, MAF, maxR², Site QC, and PlantCAD1/2, Evo2, ESM1/2/3 and ESM-C scores. A site with consequences in several genes shows its most severe one and "+N" for the others. Every site is shown with its Site QC class; a filter hides flagged and no-carrier sites or keeps passing ones only. |
 | **GWAS Explorer** | Manhattan plots of published NAM GWAS results (`data/gwas/`); drag-select a peak and send the region and/or the lines to SNPVersity. |
-| **Accession Explorer** | Select lines by GRIN passport and evaluation data: panel, subpopulation, origin, improvement status, kernel type, continuous trait ranges, and sample heterozygosity (Inbred / Elevated heterozygosity / Heterozygous sample, from `js/zmgrin.lineqc.js`). Several values in one filter section are ORed, sections are ANDed. Send the lines to SNPVersity (replace or add). |
+| **Accession Explorer** | Select lines by GRIN passport and evaluation data and by published traits: panel, subpopulation, origin, improvement status, kernel type, continuous trait ranges, and sample heterozygosity (Inbred / Elevated heterozygosity / Heterozygous sample, from `js/zmgrin.lineqc.js`). Several values in one filter section are ORed, sections are ANDed. Send the lines to SNPVersity (replace or add). |
 | **SNPImpact** | Ranks a region's variants by the composite AI score (standardized PlantCAD1, PlantCAD2 and ESM1, ESM2) with the predicted consequence and Pfam domain; filters and a shortlist. Flagged and no-carrier sites are hidden by default (Site QC filter; the note above the table says how many). Opened empty, it offers SNPVersity's current result ("Load data from SNPVersity"), as SNPTree and SNPCompare do. |
 | **SNPFunction** | A gene dossier: domains, MaizeGDB's Gene Ontology and pathway views (read live from the MaizeGDB record API; the local annotation file is the fallback), and the gene's variant burden and damaging alleles across the whole panel, with their carriers. It classes every site from its own carrier counts: the allele list, knockout lines and burden use usable sites, flagged calls and alleles with no carrier sit in two collapsed groups, and a banner warns when most protein-changing sites of the gene are flagged. An allele's carrier panel opens its homozygous carriers, heterozygous carriers, all carriers or the reference lines (homozygous for the reference allele) in SNPVersity; SNPFold's carrier panel does the same. |
 | **SNPCurate** | A registry of the variants published for maize genes (76 entries in 17 genes, re-read from the papers; 21 are sites of release v1.4.3), each with its favorable allele as the publication reads it (alternate, reference, depends), B73's genotype, carriers by subpopulation and country, Site QC class, scores, priority, rank in its gene and GRIN trait means in this release, or the reason the release cannot show it. Gold, silver and white marks; hand-offs of the carriers to SNPVersity, the gene to SNPFunction and the site to SNPGeo. A *Your lines* panel gives the allele passport of pasted lines, the SNPVersity selection or the NAM founders (each line's genotype at every genotyped allele, favorable alleles coloured and counted, TSV export, `#snpcurate?lines=…`). The same marks, opening the record, appear on curated alleles in SNPVersity (beside the position, and a line naming the curated alleles of the interval), SNPImpact (never hidden by the Site QC or score filters), SNPFunction (a "Curated alleles" block for the gene, grey ones included), SNPFold (a ring on the track and the table) and SNPGeo. |
@@ -211,7 +211,7 @@ accession catalogue) is kept, so uncommenting them offers them again once their 
 
 `js/zmgrin.catalog.js` defines `window.SNP_CATALOG.families.zmgrin2026` (the 933 lines with their
 GRIN accession, panel memberships, subpopulation and origin) and `window.SNPTRAIT_SCHEMA.zmgrin2026`
-(Accession Explorer's facets); `data/traits/zmgrin2026.traits.json` holds the GRIN trait summaries. Sample ids
+(Accession Explorer's facets); `data/traits/zmgrin2026.traits.json` holds the GRIN trait summaries and the published trait values (`build_published_traits.py`). Sample ids
 (`ZmG_<genotype>`) are the column names in the stores, so a selection maps directly to HDF5 columns.
 
 ---
@@ -266,7 +266,7 @@ Static files under `SNPTools/`, loaded on demand and cached by `js/data.js` and 
 | `data/structures/{alphafold,boltz,esmfold}/structure-<gene>.js` | SNPFold | per-gene model with pLDDT, secondary structure and domains (`window.SNPFOLD_STRUCT` / `SNPFOLD_PDB`) |
 | `data/results.sites.tsv`, `data/sites/by_gene/` (`make sites-split`), `data/B73_iupred2a_data_*` | SNPFold | InterProScan residue sites (the whole table, and one file per gene with a MANIFEST.json, which SNPFold prefers); IUPred2A disorder |
 | `data/function/annotations/<gene>.json` | SNPFunction | local functional annotation (fallback for the GO / pathway views; its GO is computational, see `data/function/README.md`) |
-| `data/traits/zmgrin2026.traits.json` | Accession Explorer | GRIN trait summaries per line |
+| `data/traits/zmgrin2026.traits.json` | Accession Explorer | GRIN trait summaries and published trait values per line |
 | `data/geo/countries.geo.json`, `admin1_na.geo.json` | SNPGeo | Natural Earth base maps |
 | `data/gwas/` | GWAS Explorer | published NAM GWAS results + `manifest.json` (in git) |
 | `distance/zmgrin2026/` | SNPCompare, SNPTree | genome-wide IBS matrices (`similarity*.csv`, `missing_pct*.csv`, `ids.txt`) and trees |
@@ -392,6 +392,7 @@ make test PHP_BIN=/path/to/php PYTHON_PATH=/path/to/python
   113(6):1109-1121. https://doi.org/10.1111/tpj.16123 — imputed and linked to USDA GRIN accessions
   by MaizeGDB (release v1.4).
 - Passport, origin and trait data: USDA-ARS GRIN-Global.
+- Published traits: Mural et al. 2022, GigaScience 11:giac080 (doi:10.1093/gigascience/giac080); Khaipho-Burch et al. 2023, PLoS Genetics 19:e1010664 (doi:10.1371/journal.pgen.1010664); and the original studies each trait cites.
 - Effects: SnpEff 5.2a. DNA language-model scores: PlantCAD1, PlantCAD2 (512 bp and one-pass), Evo2 7B. Protein
   language-model scores: ESM1b, ESM-2, ESM3, ESM C.
 - Protein structures: AlphaFold2, Boltz-2, ESMFold; secondary structure from DSSP; domains from

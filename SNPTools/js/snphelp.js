@@ -196,6 +196,8 @@ const SNPHelp = (function () {
       ['Sample heterozygosity', 'A facet from the line’s share of clean sites that are heterozygous: Inbred, Elevated heterozygosity (above 2%), or Heterozygous sample (above 5%).'],
       ['sampleQC / hetShare', 'Export columns: the sample heterozygosity class, and the heterozygous share of clean sites (0 to 1).'],
       ['+n', 'Beside an unticked value: the lines ticking it would add to the selection.'],
+      ['Published trait', 'A trait value taken from a publication rather than from GRIN evaluation records: one value per line (BLUP, BLUE or mean), listed under the study that measured it.'],
+      ['via', 'In a published trait’s citations: a later paper that reported the same values, or the compilation (Mural et al. 2022, Khaipho-Burch et al. 2023) the values were taken from.'],
     ]},
     { tool:'SNPImpact', color:'#7c3aed', items:[
       ['Gene', 'Gene model associated with the candidate variant.'],
@@ -379,7 +381,7 @@ const SNPHelp = (function () {
     ['What can I download?',
      'A VCF from SNPVersity; a CSV distance matrix and PNG from SNPCompare’s Distance matrix view; Newick, MEGA, and PHYLIP trees from SNPTree. A genome-wide significant-SNP CSV, or a CSV of a selected region, from GWAS Explorer. Comparison and impact tables can be exported from their own pages, and Accession Explorer exports its selection as CSV or JSON. The VCF of the GRIN-linked 2026 release keeps every site, with NHET, NHOM and SITEQC in INFO, whatever the tools hide.'],
     ['Where do the Accession Explorer and SNPGeo metadata come from?',
-     'For the MaizeGDB GRIN-linked 2026 dataset, from the USDA-ARS GRIN-Global passport and evaluation records of each line\u2019s accession, joined to the Grzybowski et al. (2023) sample names. Origin is the GRIN country and state of origin (developed, donated or collected); no coordinates are inferred. Trait values are per-accession means (numeric) or modes (coded) over the GRIN observations. Base maps: Natural Earth (public domain).'],
+     'For the MaizeGDB GRIN-linked 2026 dataset, from the USDA-ARS GRIN-Global passport and evaluation records of each line\u2019s accession, joined to the Grzybowski et al. (2023) sample names. Origin is the GRIN country and state of origin (developed, donated or collected); no coordinates are inferred. GRIN trait values are per-accession means (numeric) or modes (coded) over the GRIN observations. Published traits (372, from 29 studies) are the per-line values of the original papers, taken from the compilations of Mural et al. 2022 (GigaScience, doi:10.1093/gigascience/giac080) and Khaipho-Burch et al. 2023 (PLoS Genetics, doi:10.1371/journal.pgen.1010664) and matched to this release by line name or GRIN accession. Base maps: Natural Earth (public domain).'],
     ['Why does SNPGeo warn that carrier percentages understate frequencies?',
      'The carrier percentage for a country is over every line of the dataset known from it. If only some of those lines were genotyped (a partial SNPVersity selection), the rest count as non-carriers. Use the gene search, which queries every line, or the allele-composition and allele-frequency modes, which use only the called lines.'],
     ['Why do SNPImpact, SNPFunction and SNPFold show fewer variants than SNPVersity?',
@@ -392,8 +394,9 @@ const SNPHelp = (function () {
      'SNPVersity, GWAS Explorer, Accession Explorer, SNPImpact, SNPFunction, SNPCurate, SNPFold, SNPGeo, SNPCompare, SNPTree, and PanEffect are live. Accession Explorer and SNPGeo currently have metadata for the MaizeGDB GRIN-linked 2026 dataset only. SNPImpute, SNPDensity, and SNPGermplasm are on the roadmap.'],
   ];
 
-  /* ---- what's new (the changes of October 2026) ---- */
+  /* ---- what's new (the changes since October 2026) ---- */
   const NEWS = [
+    ['Published traits', 'Accession Explorer now holds 372 published traits from 29 studies (seed composition, inflorescence, flowering time, vegetative, root, biochemical, disease, insect and agronomic traits), compiled by Mural et al. 2022 and Khaipho-Burch et al. 2023, with values for 899 of the 933 lines. Filter lines by their ranges, add them as table columns and download them; each trait names its original study and links its DOI. The MCP server reads them too.'],
     ['Faster pages', 'd3 and the PanEffect engine load when SNPGeo or PanEffect opens, not on every page view, and the example structure file no longer loads with the page; SNPFold fetches one gene\u2019s InterProScan sites instead of the whole 55 MB table; SNPGeo\u2019s variant table is paged, and picking a variant no longer rebuilds it; SNPCompare\u2019s matrix clusters in place, waits behind a notice for more than 450 lines, keeps its canvas within what Safari can draw, and its PCoA reports when the distances are not Euclidean.'],
     ['Fixes', 'SNPCompare\u2019s region similarity is now allele sharing, the same measure as SNPTree and SNPMatrix (a heterozygote against a homozygote counted as different before); a focal line picked while a genome-wide fetch was pending no longer mixes into its rows. SNPMatrix rebuilds for a new set of the same size; SNPTree\u2019s text box follows a new hand-off. SNPVersity drops a query overtaken by a hand-off, and its Effect type filter returns to all effects when a result lacks the picked one. SNPGeo lists each country once (lines whose record lacked an ISO code joined their country). PanEffect\u2019s pan-genome heatmap names the genome a hover is on correctly.'],
     ['Allele passport', 'SNPCurate\u2019s Your lines panel reads the genotype of any set of lines at every genotyped published allele from the registry, colours the favorable alleles, counts them per line, and exports the matrix as TSV; every entry now names its favorable allele and B73\u2019s genotype.'],
@@ -644,7 +647,7 @@ const SNPHelp = (function () {
 
       <section id="hp-new" class="hp-sec">
         <div class="hp-h"><span class="hp-n">01</span><h2>What’s new</h2></div>
-        <p class="hp-lead">Changes of October 2026.</p>
+        <p class="hp-lead">Changes since October 2026.</p>
         <ul class="hp-news">${news}</ul>
       </section>
 

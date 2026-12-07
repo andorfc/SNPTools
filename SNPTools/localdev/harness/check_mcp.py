@@ -154,7 +154,10 @@ try:
     st, res, sc = S.call('snpmaize_datasets')
     check(res.get('isError') is False and sc['ok'] is True and sc['tool'] == 'snpmaize_datasets' and sc['release']['lines'] == 933
           and sc['site_qc']['codes'] == ['NO_CARRIER', 'HET_ONLY', 'HET_EXCESS', 'HET_ELEVATED', 'PASS'] and sc['scores']['composite']['tiers']['top'] == -1.5353
-          and sc['registry']['entries'] == 76 and sc['traits']['descriptors'] == 78 and sc['gwas']['studies'] == 38 and sc['caps']['max_span_bp'] == 250000,
+          and sc['registry']['entries'] == 76 and sc['gwas']['studies'] == 38
+          # 78 GRIN-side descriptors (incl. the 5 stalk BLUPs) + the published traits (build_published_traits.py)
+          and [(p['citation'], p['traits']) for p in sc['traits'].get('published', [])] == [('Mural et al. 2022', 156), ('Khaipho-Burch et al. 2023', 211)]
+          and sc['traits']['descriptors'] == 78 + 156 + 211 and sc['caps']['max_span_bp'] == 250000,
           f"datasets: {sc['release']['lines']} lines, {sc['registry']['entries']} registry entries, {sc['traits']['descriptors']} descriptors, {sc['gwas']['studies']} studies, meta {sc['meta']['seconds']} s")
     check(sc['links']['site'] == f'http://127.0.0.1:{S.port}/' and sc['links']['snpcurate'] == f'http://127.0.0.1:{S.port}/#snpcurate',
           f"permalinks point at this server: {sc['links']['snpcurate']}")

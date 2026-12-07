@@ -23,12 +23,12 @@ const SNPApi = (function () {
 
   /* ---- the methods (MCP "tools"), as mcp.php serves them ---- */
   const METHODS = [
-    ['snpmaize_datasets', 'The release, the two variant sets, site-QC codes and rule, line-QC classes, the AI scores and the composite/tier calibration, registry counts, GRIN trait descriptor keys, GWAS studies, caps and naming conventions. Call it first when unsure what a field means.', 'none'],
-    ['snpmaize_lines', 'Lines matching passport facets, a name query and/or a GRIN trait value or range, with facet counts and the trait’s panel-wide distribution.', 'query, pedigree, subpop, country, state, panel, kernel_type, improvement, era, species, trait, trait_value, trait_min, trait_max, limit'],
-    ['snpmaize_line', 'One line: passport, every GRIN trait decoded, line QC, NAM founder status, and the curated alleles it carries.', 'line'],
+    ['snpmaize_datasets', 'The release, the two variant sets, site-QC codes and rule, line-QC classes, the AI scores and the composite/tier calibration, registry counts, trait keys (GRIN descriptors and published traits), GWAS studies, caps and naming conventions. Call it first when unsure what a field means.', 'none'],
+    ['snpmaize_lines', 'Lines matching passport facets, a name query and/or a GRIN or published trait value or range, with facet counts and the trait’s panel-wide distribution.', 'query, pedigree, subpop, country, state, panel, kernel_type, improvement, era, species, trait, trait_value, trait_min, trait_max, limit'],
+    ['snpmaize_line', 'One line: passport, every GRIN trait decoded, its published trait values, line QC, NAM founder status, and the curated alleles it carries.', 'line'],
     ['snpmaize_variants', 'The sites of a gene or region with consequence, AI scores, composite, percentile, tier, MAF, max R², carrier counts and site QC; filters; optionally only sites carried by given lines.', 'gene or region, flank, dataset, consequence, tier, qc, min_maf, lines, gene_only, sort, limit'],
     ['snpmaize_gene', 'One gene: coordinates, site counts by QC, class and tier, its TOP/HIGH variants, registry alleles, GWAS hits within 10 kb, and links to SNPFunction, SNPFold, SNPGeo and PanEffect.', 'gene, dataset'],
-    ['snpmaize_carriers', 'One site: annotation, genotype counts, carriers with passport, breakdown by subpopulation and country, B73’s genotype, registry entry, and a GRIN trait by genotype class.', 'site or curated, ref, alt, dataset, trait, limit'],
+    ['snpmaize_carriers', 'One site: annotation, genotype counts, carriers with passport, breakdown by subpopulation and country, B73’s genotype, registry entry, and a GRIN or published trait by genotype class.', 'site or curated, ref, alt, dataset, trait, limit'],
     ['snpmaize_curated', 'The SNPCurate registry: one record, or the list filtered by gene, text, mark (gold, silver, white) or role.', 'id, gene, query, mark, role, limit'],
     ['snpmaize_alleles', 'Genotypes of chosen lines (or the 26 NAM founders) at chosen sites, with a favorable-allele call per line for curated sites.', 'lines or founders, sites, dataset'],
     ['snpmaize_similarity', 'Identity-by-state, genome-wide from the precomputed matrix or computed within a gene or region: one line against the panel or a subset (line, optionally lines), or all pairs among named lines (lines alone).', 'line, lines, gene, region, flank, mode, sites, top, dataset'],
@@ -254,7 +254,7 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
           PowerShell changes the quoting and line continuations, so the requests arrive malformed there; on Windows, use
           Git Bash or WSL, or the Python and R wrappers below.</p>
         <p class="hp-fine">The API covers the MaizeGDB GRIN-linked 2026 release: 933 lines, each a USDA GRIN accession,
-          called at about 46 million B73 v5 sites, with AI damage scores, site QC, GRIN passport and trait data, the
+          called at about 46 million B73 v5 sites, with AI damage scores, site QC, GRIN passport and trait data, 372 published traits, the
           SNPCurate registry, identity-by-state and the published GWAS.</p>
       </section>
 

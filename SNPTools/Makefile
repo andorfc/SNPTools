@@ -16,16 +16,21 @@ T4C ?=
 T5 ?=
 RELEASE_MANIFEST ?=
 EXTRA_SAMPLES ?=
+# published trait compilations (make published-traits): Mural et al. 2022 Data Files S2 + S3, Khaipho-Burch et al. 2023 S3 Table
+MURAL_S2 ?=
+MURAL_S3 ?=
+KB_S3 ?=
 # release VCFs, one per chromosome: $(RELEASE_VCF_DIR)/grz2023_release_v1.4_all_chr<N>.vcf.gz
 RELEASE_VCF_DIR ?=
 CHRS := 1 2 3 4 5 6 7 8 9 10
 # stores processed in parallel by the site-QC builder
 JOBS ?= 4
 
-.PHONY: help samples catalog regions geo-layers store site-qc site-qc-hq site-qc-check score-cal curate sites-split local-store local-hq-store start stop test
+.PHONY: help samples catalog published-traits regions geo-layers store site-qc site-qc-hq site-qc-check score-cal curate sites-split local-store local-hq-store start stop test
 help:
 	@echo "samples     data/zmgrin2026_samples.tsv       (T0= CROSSWALK= [RELEASE_MANIFEST=] [EXTRA_SAMPLES=])"
-	@echo "catalog     js/zmgrin.catalog.js + data/traits (T5= T4B= T4C= CROSSWALK=)"
+	@echo "catalog     js/zmgrin.catalog.js + data/traits (T5= T4B= T4C= CROSSWALK=); then run published-traits"
+	@echo "published-traits  add the Mural 2022 + Khaipho-Burch 2023 published traits to data/traits (MURAL_S2= MURAL_S3= KB_S3=; needs openpyxl)"
 	@echo "regions     js/snpgeo.regions.js               (T5= CROSSWALK=)"
 	@echo "geo-layers  data/geo/*.geo.json from Natural Earth v5.1.2"
 	@echo "store       hdf5/grin2026/zmgrin2026_chr*_impute.h5 from RELEASE_VCF_DIR (full release; large)"
@@ -46,6 +51,8 @@ samples:
 catalog:
 	$(PY) tools/build_maize_trait_catalog.py --samples data/zmgrin2026_samples.tsv --t5 $(T5) --t4b $(T4B) --t4c $(T4C) \
 	  --crosswalk $(CROSSWALK) --outdir .
+published-traits:
+	$(PY) tools/build_published_traits.py --mural-s2 $(MURAL_S2) --mural-s3 $(MURAL_S3) --kb-s3 $(KB_S3)
 $(NE_DIR)/%.geojson:
 	mkdir -p $(NE_DIR) && curl -fsSL -o $@ $(NE_RAW)/$*.geojson
 regions: $(NE_DIR)/ne_110m_admin_0_countries.geojson

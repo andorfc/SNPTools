@@ -33,9 +33,9 @@ failure is an `isError` result with `error.code` one of `invalid_params`, `not_f
 
 | tool | what it answers | main arguments |
 |---|---|---|
-| `snpmaize_datasets` | the release, the two variant sets, site-QC codes and rule, line-QC classes, the scores and the composite/tier calibration, registry counts, trait descriptor keys, GWAS studies, caps, conventions | none |
-| `snpmaize_lines` | lines matching passport facets, a name query and/or a trait descriptor value or range; facet counts; the descriptor's distribution | `query`, `subpop`, `country`, `state`, `panel`, `kernel_type`, `improvement`, `era`, `species`, `trait`, `trait_value`, `trait_min`, `trait_max`, `limit` |
-| `snpmaize_line` | one line: passport, every trait decoded, line QC, NAM founder, curated alleles carried | `line` |
+| `snpmaize_datasets` | the release, the two variant sets, site-QC codes and rule, line-QC classes, the scores and the composite/tier calibration, registry counts, trait keys (GRIN descriptors and published traits), GWAS studies, caps, conventions | none |
+| `snpmaize_lines` | lines matching passport facets, a name query and/or a trait (GRIN or published) value or range; facet counts; the descriptor's distribution | `query`, `subpop`, `country`, `state`, `panel`, `kernel_type`, `improvement`, `era`, `species`, `trait`, `trait_value`, `trait_min`, `trait_max`, `limit` |
+| `snpmaize_line` | one line: passport, every trait decoded (GRIN and published, with each published trait's study), line QC, NAM founder, curated alleles carried | `line` |
 | `snpmaize_variants` | the sites of a gene or region with consequence, scores, composite, percentile, tier, MAF, max R², carrier counts, site QC; filters; optional restriction to sites carried by given lines | `gene` or `region`, `flank`, `dataset`, `consequence`, `tier`, `qc`, `min_maf`, `lines`, `gene_only`, `sort`, `limit` |
 | `snpmaize_gene` | one gene: coordinates, counts by QC/class/tier, TOP/HIGH variants, registry alleles, GWAS within 10 kb, protein sites, links | `gene`, `dataset` |
 | `snpmaize_carriers` | one site: annotation, genotype counts, carriers with passport, by subpopulation and country, B73, carrier line QC, registry entry, trait by genotype | `site` or `curated`, `ref`, `alt`, `dataset`, `trait`, `limit` |

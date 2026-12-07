@@ -85,7 +85,27 @@ def js_object(path, assign_re):
 
 def catalog():       return cached('catalog', lambda: load_catalog(ROOT))
 def family():        return cached('family', lambda: js_object('js/zmgrin.catalog.js', r'families\["zmgrin2026"\]\s*=\s*'))
-def traits():        return cached('traits', lambda: json.load(open(os.path.join(ROOT, 'data', 'traits', 'zmgrin2026.traits.json'), encoding='utf-8')))
+def load_traits(path):
+    """The trait side-file, with the published values (stored column-wise in `publishedValues` by
+    tools/build_published_traits.py) expanded into each sample's traits as [1, value, None, value, value]."""
+    t = json.load(open(path, encoding='utf-8'))
+    pv = t.pop('publishedValues', None)
+    if pv:
+        ids = pv['samples']
+        for code, c in pv['traits'].items():
+            for i, x in zip(c['i'], c['v']):
+                t['samples'].setdefault(ids[i], {'traits': {}}).setdefault('traits', {})[code] = [1, x, None, x, x]
+    return t
+
+
+def traits():        return cached('traits', lambda: load_traits(os.path.join(ROOT, 'data', 'traits', 'zmgrin2026.traits.json')))
+PUBLISHED_FIELDS = ('study', 'studyDoi', 'alsoIn', 'alsoInDoi', 'compilation', 'compilationDoi', 'alsoCompiledIn',
+                    'stat', 'population', 'locations', 'years')
+
+
+def published_fields(d):
+    """A published trait's attribution: the original study and the compilation it was taken from."""
+    return {k: d[k] for k in PUBLISHED_FIELDS if d.get(k)}
 def line_qc():       return cached('lineqc', lambda: js_object('js/zmgrin.lineqc.js', r'window\.SNP_LINE_QC\["zmgrin2026"\]\s*=\s*'))
 def curate():        return cached('curate', lambda: js_object('js/snpcurate.data.js', r'window\.SNP_CURATE\s*=\s*'))
 def scorecal():      return cached('scorecal', lambda: json.load(open(os.path.join(ROOT, 'data', 'qc', 'zmgrin2026.scorecal.json'), encoding='utf-8')))
@@ -391,6 +411,7 @@ def t_datasets(args, site):
                                          'missense and in-frame indels take the tier of their composite; other consequences follow SnpEff impact'}},
         'registry': {'entries': len(cu['entries']), 'by_mark': dict(marks), 'marks': cu.get('marks'), 'built': cu.get('built')},
         'traits': {'descriptors': len(traits()['dictionary']), 'keys': sorted(traits()['dictionary']),
+                   'published': [{k: p[k] for k in ('citation', 'journal', 'doi', 'traits', 'lines')} for p in traits().get('published', [])],
                    'lines_with_traits': sum(1 for s in traits()['samples'].values() if s.get('traits'))},
         'gwas': {'studies': len(gwas_manifest()), 'populations': sorted({g.get('population') for g in gwas_manifest()}),
                  'publications': sorted({g.get('publication') for g in gwas_manifest()}),
@@ -412,6 +433,7 @@ def trait_value(desc, v):
     d = traits()['dictionary'].get(desc) or {}
     if not v: return None
     out = {'descriptor': desc, 'name': d.get('name') or desc, 'category': d.get('category'), 'scale': d.get('scale'), 'unit': d.get('unit') or None, 'n_obs': v[0]}
+    out.update(published_fields(d))
     if d.get('scale') == 'numeric':
         out.update({'mean': v[1], 'sd': v[2] if len(v) > 2 else None, 'min': v[3] if len(v) > 3 else None, 'max': v[4] if len(v) > 4 else None})
     elif d.get('scale') == 'ordinal_or_nominal_coded':
@@ -430,7 +452,7 @@ def find_descriptor(text):
     hits = [k for k, d in dic.items() if s.lower() in k.lower() or s.lower() in (d.get('name') or '').lower()]
     if len(hits) == 1: return hits[0]
     if hits: raise QueryError(f'trait {s!r} matches several descriptors: ' + ', '.join(hits[:12]), 'invalid_params')
-    raise QueryError(f'trait {s!r} is not a GRIN descriptor of this release; snpmaize_datasets lists the keys.', 'not_found')
+    raise QueryError(f'trait {s!r} is not a GRIN descriptor or published trait of this release; snpmaize_datasets lists the keys.', 'not_found')
 
 
 def descriptor_summary(desc):
@@ -438,6 +460,7 @@ def descriptor_summary(desc):
     vals = [(sid, s['traits'][desc]) for sid, s in traits()['samples'].items() if s.get('traits', {}).get(desc)]
     out = {'descriptor': desc, 'name': d.get('name'), 'category': d.get('category'), 'scale': d.get('scale'), 'unit': d.get('unit') or None,
            'url': d.get('url'), 'lines_measured': len(vals)}
+    out.update(published_fields(d))
     if d.get('scale') == 'numeric':
         xs = np.array([v[1] for _, v in vals if v[1] is not None], dtype=float)
         if len(xs):
@@ -491,7 +514,11 @@ def t_lines(args, site):
            'links': links_for(site, snptrait=route('snptrait'), snpversity=route('snpversity'))}
     if desc:
         out['descriptor'] = descriptor_summary(desc)
-        if desc.endswith('-BLUP') or 'BLUP' in desc: out['descriptor']['note'] = 'BLUP values from the source study, not raw GRIN observations.'
+        dd = traits()['dictionary'][desc]
+        if dd.get('compilation'):
+            out['descriptor']['note'] = (f"One published value per line ({dd.get('stat') or 'as the compilation gives it'}) from {dd.get('study')}, "
+                                         f"as compiled by {dd['compilation']} (doi:{dd.get('compilationDoi')}); not GRIN observations.")
+        elif desc.endswith('-BLUP') or 'BLUP' in desc: out['descriptor']['note'] = 'BLUP values from the source study, not raw GRIN observations.'
     if not any([q, desc, panel, filters]):
         out['note'] = 'No filter given: the first lines of the panel. Filter by query, subpop, country, panel, kernel_type, improvement, era, species or a trait.'
     return out

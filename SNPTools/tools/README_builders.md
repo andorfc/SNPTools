@@ -6,6 +6,7 @@ All builders are Python 3.8+ standard library unless noted. Outputs mirror `SNPT
 |---|---|---|
 | `build_maize_samples.py` | `data/zmgrin2026_samples.tsv` | T0 population members, `grz2023_grin_crosswalk.tsv`, optional `--release-manifest` (vcf_name -> sample_id as written to the release VCFs) and `--extra-samples` (separately called lines) |
 | `build_maize_trait_catalog.py` | `js/zmgrin.catalog.js` (`SNP_CATALOG.families.zmgrin2026`, `SNPTRAIT_SCHEMA.zmgrin2026`), `data/traits/zmgrin2026.traits.json` | samples TSV, T5 passport/geo, T4b trait summary, T4c trait dictionary, crosswalk |
+| `build_published_traits.py` (openpyxl) | adds published traits to `data/traits/zmgrin2026.traits.json` (`make published-traits`; run after `make catalog`, which rewrites the file) | Mural et al. 2022 Data Files S2 + S3 (doi:10.1093/gigascience/giac080), Khaipho-Burch et al. 2023 S3 Table (doi:10.1371/journal.pgen.1010664) |
 | `build_maize_snpgeo_data.py` | `js/snpgeo.regions.js` (and `data/geo/countries.geo.json`) | Natural Earth admin-0, samples TSV, T5, crosswalk |
 | `build_geo_layers.py` | `data/geo/countries.geo.json`, `data/geo/admin1_na.geo.json` | Natural Earth v5.1.2 admin-0 110m, admin-1 10m (see `data/geo/PROVENANCE.md`) |
 | `vcf_to_h5.py` (h5py, numpy) | `hdf5/grin2026/zmgrin2026_<chr>_impute.h5` | one release VCF per chromosome |
@@ -26,6 +27,35 @@ regenerating the whole file would change those 776 records, which is left as a f
 (`validate_maize_port.py`, `smoke_test_snptools.js`) ran the unmodified fusarium modules
 with proposed patches; they are superseded by `localdev/harness/` now that the changes are
 applied. `validate_maize_port.py` is kept for its structural checks of the catalogue shape.
+
+## build_published_traits.py (published traits for Accession Explorer)
+
+Adds the per-line trait values of two published compilations to the trait side-file: Mural et al.
+2022 (GigaScience; 162 traits on WiDiv, SAM and Ames lines, with a metadata table naming each trait's
+original publication) and Khaipho-Burch et al. 2023 (PLoS Genetics; S3 Table, 222 traits on 281 MAP lines;
+its S2 Table holds NAM and IBM RILs only, none of them a line of this release). Every trait carries
+`compilation` / `compilationDoi` (the paper it was taken from; `url` is its DOI) and `study` (the
+original publication), with `sourceColumn`, `stat` (BLUP, BLUE, LS mean, raw mean where the column says),
+`population`, and for Mural et al. `locations` / `years`. Codes are `Mural2022.<TraitID>` and
+`KB2023.<column>`. Lines match by Grzybowski VCF name, then line name, then GRIN number.
+
+Attribution: Mural et al.'s "Unpublished, UNL" traits are cited as Mural et al. 2022; the Hung et al. 2012
+columns of Khaipho-Burch et al. are split as their S1 Table assigns each trait: Hung_2012_1 (incl. DTA, DTS, ASI)
+to 2012a (Heredity), Hung_2012 (GDD photoperiod response, per environment) to 2012b (PNAS, ZmCCT), and Lipka et al. 2014 is relabelled 2013 (the paper Khaipho-Burch et al. cite).
+Every original study has a DOI (`studyDoi`, from `STUDY_DOIS`), taken from the two compilations' reference
+lists as deposited with CrossRef and checked there on 2026-12-07; Hung et al. 2012b (10.1073/pnas.1203189109)
+was found on CrossRef, since Khaipho-Burch et al.'s list gives none. The existing Mazaheri et al. 2019 stalk
+BLUPs get `study`, `studyDoi` and `alsoCompiledIn` (Mural et al. 2022). Accession Explorer groups the published
+traits by original study and shows each trait's citations with DOI links. Traits with the same values
+(r >= 0.999, same mean) become one trait under the earliest study; later studies are in `alsoIn` and
+named "via <study>" (Buckler et al. 2009 via Hung et al. 2012b; Leiboff et al. 2015 via Lin et al. 2017),
+the lines of every copy are combined, and `mergedFrom` lists the other copies. A study taken from both
+compilations names the compilation too ("via Mural et al. 2022"). The five Mazaheri et al. 2019 stalk traits
+are left out (already in the file as the `-BLUP` descriptors, which the builder tags `study`).
+
+The values sit column-wise in `publishedValues`; `js/snptrait.js` and `tools/snpq.py` expand them on load.
+Built 2026-12-07: 156 + 211 traits, 897 + 276 lines, 131,499 values; `published` records the sha256 of
+each source file. Re-running replaces what an earlier run added.
 
 ## build_site_qc.py (site QC sidecars and line QC)
 

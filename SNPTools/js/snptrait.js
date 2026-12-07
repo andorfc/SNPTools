@@ -96,6 +96,7 @@ const TRAIT = {
   dataset:null, schema:TRAIT_NEUTRAL_SCHEMA, org:TRAIT_ORGANISM._default,
   rows:[], selected:new Set(), q:'', facets:{}, openGroups:new Set(), hasMeta:false,
   ranges:[],          // active numeric trait ranges [{code, min, max}] (design change 10)
+  rangeQ:{G:'', P:''}, // search text of each range block's trait list (kept while the sidebar redraws)
   colFilters:{},      // column key -> Set of kept values, for table columns that are not facets
   openFacets:new Set(), // phenotype checkbox sections the user opened (they start collapsed)
   colKeys:null,       // the table's columns after ID, as column keys (null = the schema's default set)
@@ -120,9 +121,64 @@ function traitEnsureSideFile(dataset){
   TRAIT.traitData[fam] = 'loading';
   fetch(`./data/traits/${encodeURIComponent(fam)}.traits.json`)
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(j => { TRAIT.traitData[fam] = j; TRAIT.specs = new Map(); if (TRAIT.dataset === dataset) traitEnsureFacets();
+    .then(j => { TRAIT.traitData[fam] = traitExpandPublished(j); TRAIT.specs = new Map(); if (TRAIT.dataset === dataset) traitEnsureFacets();
       if (TRAIT.dataset === dataset && document.getElementById('traitFacets')){ traitRenderFacets(); traitRenderTable(); } })
     .catch(() => { TRAIT.traitData[fam] = null; });
+}
+/* Published per-line values (tools/build_published_traits.py) are stored column-wise in
+   publishedValues: {samples:[ids], traits:{code:{i:[sample index], v:[value]}}}. Expand them into
+   each sample's traits as [1, value, null, value, value], the record of a published value, so the
+   rest of the page reads them like any other trait. */
+function traitExpandPublished(j){
+  const pv = j && j.publishedValues; if (!pv) return j;
+  const ids = pv.samples || [], S = j.samples = j.samples || {};
+  Object.entries(pv.traits || {}).forEach(([code, c]) => c.i.forEach((i, n) => {
+    const id = ids[i], x = c.v[n]; if (id == null) return;
+    const s = S[id] = S[id] || {traits:{}}; (s.traits = s.traits || {})[code] = [1, x, null, x, x];
+  }));
+  delete j.publishedValues;
+  return j;
+}
+/* a trait from a publication rather than GRIN: the stalk BLUPs (LITERATURE_BLUP) and the
+   compiled published traits (LITERATURE, with study + compilation) */
+function traitIsPublished(d){ return /^LITERATURE/.test((d || {})['class'] || ''); }
+/* A published trait's sources, in citation order: the earliest study with its values, later studies
+   that report the same values ("via"), then the compilation it was taken from ("via"; left out when the
+   study is the compilation itself), each as {text, doi}; then the statistic, the panel, and where and when
+   the original study's field trials were grown (Mural et al.'s trait metadata; it describes the
+   experiment, not the environment of each line's value). */
+function traitSourceParts(d){
+  if (!d || !d.study) return null;
+  const cites = [{text: d.study, doi: d.studyDoi}]
+    .concat((d.alsoIn || []).map((st, i) => ({text: 'via ' + st, doi: (d.alsoInDoi || [])[i]})));
+  if (d.compilation && d.study !== d.compilation) cites.push({text: 'via ' + d.compilation, doi: d.compilationDoi});
+  const also = d.alsoCompiledIn || [];
+  const trials = [d.locations, d.years].filter(Boolean).join(' · ');
+  const extra = [also.length ? 'also in ' + also.join(', ') : '', d.stat, d.population,
+                 trials ? 'Field trials: ' + trials : ''].filter(Boolean);
+  return {cites, extra};
+}
+/* plain text: "Buckler et al. 2009 (doi:10.1126/...) · via Hung et al. 2012b (doi:...) · BLUP · MAP" */
+function traitSourceText(d){
+  const p = traitSourceParts(d); if (!p) return '';
+  return p.cites.map(c => c.text + (c.doi ? ` (doi:${c.doi})` : '')).concat(p.extra).join(' · ');
+}
+/* the same as HTML, each citation linked to its DOI */
+function traitSourceHTML(d){
+  const p = traitSourceParts(d); if (!p) return '';
+  return p.cites.map(c => c.doi ? `<a href="https://doi.org/${escAttrT(c.doi)}" target="_blank" rel="noopener">${escT(c.text)}</a>` : escT(c.text))
+    .concat(p.extra.map(escT)).join(' · ');
+}
+/* the curating paper a published trait is listed under: its compilation, or for a trait taken straight
+   from its study (the stalk BLUPs) the compilation that also carries it */
+function traitCompilationOf(d){ return (d && (d.compilation || (d.alsoCompiledIn || [])[0])) || ''; }
+/* the compilations behind a list of published traits, as HTML links */
+function traitSourceLinks(list){
+  const comp = new Map();
+  list.forEach(t => { const d = traitDict()[t.code] || {};
+    if (d.compilation && d.compilationDoi) comp.set(d.compilation, d.compilationDoi); });
+  return [...comp].sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([name, doi]) => `<a href="https://doi.org/${escAttrT(doi)}" target="_blank" rel="noopener">${escT(name)}</a>`).join(' and ');
 }
 function traitNumericTraits(){
   const tf = traitSideFile(); if (!tf || tf === 'loading') return [];
@@ -131,7 +187,8 @@ function traitNumericTraits(){
     if (Array.isArray(v) && v.length === 5 && typeof v[1] === 'number') n[k] = (n[k] || 0) + 1; }));
   return Object.entries(n).filter(([k]) => (dict[k] || {}).scale === 'numeric')
     .map(([k, c]) => { const d = dict[k] || {};
-      return {code: k, n: c, name: d.name || k, unit: d.unit || '', published: d['class'] === 'LITERATURE_BLUP', url: d.url || ''}; })
+      return {code: k, n: c, name: d.name || k, unit: d.unit || '', published: traitIsPublished(d), url: d.url || '',
+              study: d.study || '', comp: traitCompilationOf(d)}; })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 function traitValue(id, code){
@@ -175,19 +232,21 @@ function traitRangeBlockHTML(g){
   const all = traitNumericTraits(); if (!all.length) return '';
   return TRAIT_RANGE_GROUPS.filter(G => !g || G.g === g).map(G => {
     const list = all.filter(t => t.published === G.published); if (!list.length) return '';
-    const opts = list.map(t => `<option value="${escAttrT(t.code)}">${escT(t.name)}${t.unit ? ' (' + escT(t.unit) + ')' : ''} · ${t.n}</option>`).join('');
+    const opts = traitRangeOptsHTML(G, list);
     const active = TRAIT.ranges.map(r => {
       const t = list.find(x => x.code === r.code); if (!t) return '';
       const lab = `${isFinite(r.min) ? traitFmt(r.min) : '−∞'} – ${isFinite(r.max) ? traitFmt(r.max) : '∞'}${t.unit ? ' ' + t.unit : ''}`;
       return `<div class="tr-chip"><span><b>${escT(t.name)}</b> ${escT(lab)}</span>
         <button class="link-btn" onclick="traitRemoveRange('${escAttrT(r.code)}')" title="Remove this range">×</button></div>`;
     }).join('');
-    const urls = [...new Set(list.map(t => t.url).filter(Boolean))];
     const note = G.published
-      ? `One value per line: best linear unbiased predictions (BLUPs) from a published study${urls.length ? ' (' + urls.map(u => `<a href="${escAttrT(u)}" target="_blank" rel="noopener">${escT(u.replace(/^https?:\/\/(dx\.)?doi\.org\//, 'doi:'))}</a>`).join(', ') + ')' : ''}, not GRIN evaluation records.`
+      ? `One value per line as published (BLUPs, BLUEs or means), grouped by original study and compiled by ${traitSourceLinks(list)}; the trait's citations are shown when it is picked.`
       : 'Per-accession mean of GRIN evaluation records.';
+    const q = TRAIT.rangeQ[G.g] || '';
     return `<div class="facet-block tr-range"><h4>${escT(G.title)}</h4>
-      <select id="trRange${G.g}Trait" class="tr-sel" onchange="traitRangeHint('${G.g}')" aria-label="${escAttrT(G.title)}">${opts}</select>
+      <div class="tr-q"><input id="trRange${G.g}Q" type="search" value="${escAttrT(q)}" placeholder="Search ${list.length} traits${G.published ? ' (name, study, category)' : ' (name, category)'}"
+        aria-label="Search ${escAttrT(G.title)}" oninput="traitRangeFilter('${G.g}', this.value)"><span class="tr-qn" id="trRange${G.g}QN">${q ? traitRangeMatchText(G, list) : ''}</span></div>
+      <select id="trRange${G.g}Trait" class="tr-sel" size="${traitRangeListSize(G, list)}" onchange="traitRangeHint('${G.g}')" aria-label="${escAttrT(G.title)}">${opts}</select>
       <div class="tr-mm"><input id="trRange${G.g}Min" type="number" step="any" placeholder="min" aria-label="Minimum">
         <span>–</span><input id="trRange${G.g}Max" type="number" step="any" placeholder="max" aria-label="Maximum">
         <button class="qbtn" onclick="traitAddRange(null, null, null, '${G.g}')">Add</button></div>
@@ -197,12 +256,65 @@ function traitRangeBlockHTML(g){
     </div>`;
   }).join('');
 }
+/* the words a trait is found by: its name, unit and category, and for a published trait its studies,
+   compilation and original column name */
+function traitRangeHaystack(t){
+  const d = traitDict()[t.code] || {};
+  return [t.name, t.unit, d.category, d.study, (d.alsoIn || []).join(' '), d.compilation, (d.alsoCompiledIn || []).join(' '),
+          d.originalName, d.population, t.code].filter(Boolean).join(' ').toLowerCase();
+}
+/* a range block's traits that match its search text: every word must occur */
+function traitRangeMatches(G, list){
+  const words = (TRAIT.rangeQ[G.g] || '').toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length ? list.filter(t => { const h = traitRangeHaystack(t); return words.every(w => h.includes(w)); }) : list;
+}
+/* while a block has search text its drop-down shows as an open list of the matches (a <select> with
+   size > 1; group headings take a row each), up to 10 rows; without search text it is a plain drop-down */
+function traitRangeListSize(G, list){
+  if (!(TRAIT.rangeQ[G.g] || '').trim()) return 1;
+  const shown = traitRangeMatches(G, list);
+  const rows = shown.length + (G.published ? new Set(shown.map(t => t.study)).size : 0);
+  return Math.max(2, Math.min(10, rows));
+}
+function traitRangeMatchText(G, list){ const n = traitRangeMatches(G, list).length; return `${n} of ${list.length}`; }
+/* the <option>s of a range block (matching its search); published traits in one group per original study, A-Z */
+function traitRangeOptsHTML(G, list){
+  const shown = traitRangeMatches(G, list);
+  if (!shown.length) return '<option value="" disabled selected>No matching traits</option>';
+  const opt = t => `<option value="${escAttrT(t.code)}">${escT(t.name)}${t.unit ? ' (' + escT(t.unit) + ')' : ''} · ${t.n}</option>`;
+  if (!G.published) return shown.map(opt).join('');
+  const byStudy = {};
+  shown.forEach(t => (byStudy[t.study] = byStudy[t.study] || []).push(t));
+  return Object.keys(byStudy)
+    .sort((a, b) => !a ? -1 : !b ? 1 : a.localeCompare(b, undefined, {numeric:true, sensitivity:'base'}))
+    .map(st => st ? `<optgroup label="${escAttrT(st)}">${byStudy[st].map(opt).join('')}</optgroup>` : byStudy[st].map(opt).join('')).join('');
+}
+/* typing in a range block's search box: rebuild only its drop-down (the box keeps focus), keep the
+   picked trait when it still matches, and update the count and hint */
+function traitRangeFilter(g, q){
+  TRAIT.rangeQ[g] = q || '';
+  const G = TRAIT_RANGE_GROUPS.find(x => x.g === g), sel = document.getElementById(`trRange${g}Trait`);
+  if (!G || !sel) return;
+  const list = traitNumericTraits().filter(t => t.published === G.published), was = sel.value;
+  sel.innerHTML = traitRangeOptsHTML(G, list);
+  sel.size = traitRangeListSize(G, list);
+  if (was && [...sel.options].some(o => o.value === was)) sel.value = was;
+  else { const first = [...sel.options].find(o => !o.disabled); if (first) sel.value = first.value; }
+  const n = document.getElementById(`trRange${g}QN`); if (n) n.textContent = q ? traitRangeMatchText(G, list) : '';
+  traitRangeHint(g);
+}
 function traitRangeHint(grp){
   (grp ? [grp] : TRAIT_RANGE_GROUPS.map(G => G.g)).forEach(g => {
     const el = document.getElementById(`trRange${g}Hint`), sel = document.getElementById(`trRange${g}Trait`);
     if (!el || !sel) return;
+    if (!sel.value){      // an open list (search text) starts with nothing picked: pick its first match
+      const first = [...sel.options].find(o => !o.disabled); if (first) sel.value = first.value;
+    }
+    if (!sel.value){ el.textContent = ''; return; }
     const st = traitRangeStats(sel.value);
-    el.textContent = st ? `${st.n} lines with data · min ${traitFmt(st.min)} · median ${traitFmt(st.med)} · max ${traitFmt(st.max)}` : 'No lines with data';
+    const src = traitSourceHTML(traitDict()[sel.value]);
+    el.innerHTML = escT(st ? `${st.n} lines with data · min ${traitFmt(st.min)} · median ${traitFmt(st.med)} · max ${traitFmt(st.max)}` : 'No lines with data')
+      + (src ? `<div class="tr-src">${src}</div>` : '');
   });
 }
 
@@ -349,7 +461,7 @@ function traitPickDataset(id){
      'grin' -- categorical GRIN phenotypes: the schema facets that hold a decoded GRIN descriptor
                (schema.grinFields: kernel type, cob colour, ...) and every other coded or text
                GRIN descriptor in the trait side-file (key 'tr:<code>'), A-Z
-     'pub'  -- categorical traits from a published study (class LITERATURE_BLUP), A-Z
+     'pub'  -- categorical traits from a published study (class LITERATURE*, traitIsPublished), A-Z
    Continuous traits are not here: they are filtered by range (traitRangeBlockHTML).
    The side-file's categorical values are copied onto the rows as r['tr:<code>'] (decoded label,
    'Unknown' when the line has no record), so they filter, count, sort and show like any field. */
@@ -358,7 +470,7 @@ function traitCategoricalTraits(){
   const dict = tf.dictionary || {}, same = new Set(Object.values(TRAIT.schema.grinFields || {})), n = {};
   Object.values(tf.samples || {}).forEach(s => Object.keys(s.traits || {}).forEach(k => { n[k] = (n[k] || 0) + 1; }));
   return Object.keys(dict).filter(k => n[k] && dict[k].scale && dict[k].scale !== 'numeric' && !same.has(k))
-    .map(k => ({code:k, key:'tr:' + k, label:dict[k].name || k, n:n[k], published:dict[k]['class'] === 'LITERATURE_BLUP'}));
+    .map(k => ({code:k, key:'tr:' + k, label:dict[k].name || k, n:n[k], published:traitIsPublished(dict[k])}));
 }
 function traitFacetList(){
   const sc = TRAIT.schema, gf = sc.grinFields || {}, tf = traitSideFile();
@@ -611,7 +723,7 @@ function traitColSpec(key){
   if (key === 'id') c = {key, label:'ID', kind:'text'};
   else if (key.startsWith('tr:')){
     const code = key.slice(3), d = traitDict()[code] || {};
-    const num = d.scale === 'numeric', blup = d['class'] === 'LITERATURE_BLUP';   // a published BLUP is not a mean of records
+    const num = d.scale === 'numeric', blup = traitIsPublished(d);   // a published value is not a mean of GRIN records
     c = {key, code, trait:true, blup, scale:d.scale || '', kind:num ? 'num' : 'text', unit:d.unit || '', category:d.category || 'Other',
          name:d.name || code,
          label:(d.name || code) + (!num ? '' : blup ? (d.unit ? ` (${d.unit})` : '') : ` (mean${d.unit ? ', ' + d.unit : ''})`)};
@@ -663,7 +775,7 @@ function traitThHTML(c, i){
   const filt = traitColFiltered(c);
   return `<th class="${c.kind==='num'?'num':''}${i===0?' stk stk1':''}" aria-sort="${dir===1?'ascending':dir===-1?'descending':'none'}">
     <span class="th-wrap"><button type="button" class="th-sort${dir?' on':''}" onclick="traitSortBy('${escAttrT(c.key)}')"
-      title="Sort by ${escAttrT(c.label)} (${next})">${escT(c.label)}<span class="th-ind" aria-hidden="true">${ind}</span></button>
+      title="${c.trait && traitSourceText(traitDict()[c.code]) ? escAttrT(traitSourceText(traitDict()[c.code])) + '&#10;' : ''}Sort by ${escAttrT(c.label)} (${next})">${escT(c.label)}<span class="th-ind" aria-hidden="true">${ind}</span></button>
     <button type="button" class="th-filt${filt?' on':''}" onclick="traitColMenu(event, ${i})" aria-haspopup="dialog"
       aria-label="Sort and filter ${escAttrT(c.label)}${filt?' (filtered)':''}" title="Sort and filter${filt?' (filter on)':''}">${filt?TRAIT_FUNNEL:'▾'}</button></span></th>`;
 }
@@ -929,7 +1041,7 @@ function traitAvailableTraits(){
   return Object.keys(tf.dictionary || {}).filter(k => n[k]).map(k => {
     const c = traitColSpec('tr:' + k), d = tf.dictionary[k];
     return {key:c.key, code:k, label:c.label, category:c.category, n:n[k],
-            literature:d['class'] === 'LITERATURE_BLUP', url:d.url || ''};
+            literature:traitIsPublished(d), url:d.url || ''};
   }).sort(traitByLabel);
 }
 function traitByLabel(a, b){ return a.label.localeCompare(b.label, undefined, {numeric:true, sensitivity:'base'}); }
@@ -938,18 +1050,21 @@ function traitByLabel(a, b){ return a.label.localeCompare(b.label, undefined, {n
    - GRIN phenotypes, A-Z: every GRIN evaluation descriptor in the side-file, plus the line
      fields that hold a decoded GRIN descriptor (schema.grinFields: kernel type, cob colour, ...),
      which stand in for that descriptor (the same values, and their filter is the sidebar's).
-   - Published traits: values from a study rather than GRIN (class LITERATURE_BLUP). */
+   - Published traits: values from a study rather than GRIN (class LITERATURE*, traitIsPublished). */
 function traitColumnSections(){
   const gf = TRAIT.schema.grinFields || {}, same = new Set(Object.values(gf));
   const fields = traitAvailableFields();
   const pheno = fields.filter(f => f.key in gf), lit = [];
   traitAvailableTraits().forEach(t => { if (!same.has(t.code)) (t.literature ? lit : pheno).push(t); });
-  const urls = [...new Set(lit.map(t => t.url).filter(Boolean))];
+  const comps = [...new Set(lit.map(t => (traitDict()[t.code] || {}).compilation).filter(Boolean))];
+  const direct = [...new Set(lit.filter(t => !(traitDict()[t.code] || {}).compilation)
+    .map(t => { const d = traitDict()[t.code] || {}; return (d.study ? d.study + ' ' : '') + (t.url || ''); }).filter(Boolean))];
   return [
     {title:'Line details', items:fields.filter(f => !(f.key in gf))},
     {title:'GRIN phenotypes', items:pheno.sort(traitByLabel)},
     {title:'Published traits (not from GRIN)', items:lit,
-     note:'BLUPs from a published study' + (urls.length ? ': ' + urls.join(', ') : '') + '. Not GRIN evaluation records.'},
+     note:'One value per line as published (BLUPs, BLUEs or means); each name gives the original study'
+       + (comps.length ? '; compiled by ' + comps.join(' and ') : '') + (direct.length ? '; from ' + direct.join(', ') : '') + '. Not GRIN evaluation records.'},
   ];
 }
 function traitColsPick(ev){
@@ -1441,10 +1556,15 @@ function injectTraitCSS(){
   .trait-grid{display:flex;flex-direction:column;gap:8px}
   .ds-pill.nometa{opacity:.55}
   .trait-runbar-top{margin-top:12px}            /* under the dataset picker, above the filters and table */
+  .tr-range .tr-q{display:flex;gap:6px;align-items:center;margin-bottom:5px}
+  .tr-range .tr-q input{flex:1;min-width:0;font-size:12px;padding:4px 7px;border:1px solid var(--line);border-radius:7px}
+  .tr-range .tr-qn{font-size:11px;color:var(--muted);white-space:nowrap}
+  .tr-range select.tr-sel[size]:not([size="1"]){padding:2px}
   .tr-range .tr-sel{width:100%;font-size:12px;padding:5px;border:1px solid var(--line);border-radius:7px;background:#fff}
   .tr-range .tr-mm{display:flex;gap:5px;align-items:center;margin-top:6px}
   .tr-range .tr-mm input{width:70px;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:6px}
   .tr-range .tr-hint,.tr-range .tr-note{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.35}
+  .tr-range .tr-src{margin-top:3px}
   .tr-chip{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;padding:4px 8px;border:1px solid #cfe3d6;background:#f3faf5;border-radius:8px;font-size:12px}
   .tg-table td.num{text-align:right;font-family:var(--mono)}
   .tg-table td.clip{max-width:22em;overflow:hidden;text-overflow:ellipsis}

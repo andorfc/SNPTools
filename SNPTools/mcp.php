@@ -316,10 +316,10 @@ final class SnpMcp {
     $limit = self::int('Rows to return (default 100, at most 500).', 1, 500);
     $defs = array(
       array('name' => 'snpmaize_datasets', 'title' => 'Maize SNPToolBox: release, datasets and conventions',
-        'description' => 'What Maize SNPToolBox holds and how to ask: the GRIN-linked 2026 release (933 lines, 46 M B73 v5 sites), the two variant sets, the site-QC codes and rule, the line-QC classes, the per-site AI scores and the composite/tier calibration, the SNPCurate registry counts, the GRIN trait descriptors (keys), the GWAS studies, the per-call caps and the name conventions. Call once before the other tools when unsure.',
+        'description' => 'What Maize SNPToolBox holds and how to ask: the GRIN-linked 2026 release (933 lines, 46 M B73 v5 sites), the two variant sets, the site-QC codes and rule, the line-QC classes, the per-site AI scores and the composite/tier calibration, the SNPCurate registry counts, the trait keys (GRIN descriptors and published traits, with the compilations they come from), the GWAS studies, the per-call caps and the name conventions. Call once before the other tools when unsure.',
         'inputSchema' => array('type' => 'object', 'properties' => new stdClass()), 'annotations' => self::ro()),
       array('name' => 'snpmaize_lines', 'title' => 'Find lines by passport or trait',
-        'description' => 'Lines of the panel that match passport facets (subpopulation, country, state, NAM/MAP/WiDiv panel, kernel type, improvement status, era, species), a name query (id, line name, GRIN accession) and/or a GRIN trait descriptor with a value or range. Returns the matching lines with line QC, facet counts of the match and, with a trait, the descriptor\'s panel-wide distribution. A trait without a value just describes the descriptor.',
+        'description' => 'Lines of the panel that match passport facets (subpopulation, country, state, NAM/MAP/WiDiv panel, kernel type, improvement status, era, species), a name query (id, line name, GRIN accession) and/or a trait (GRIN descriptor or published trait) with a value or range. Returns the matching lines with line QC, facet counts of the match and, with a trait, the descriptor\'s panel-wide distribution. A trait without a value just describes the descriptor.',
         'inputSchema' => array('type' => 'object', 'properties' => array(
           'query' => self::str('Text matched against line id, name, GRIN accession (PI 550473) and genotype id; exact names come first.'),
           'pedigree' => self::bool('Also match the query against pedigrees (default false).'),
@@ -329,14 +329,14 @@ final class SnpMcp {
           'kernel_type' => self::str('Dent, Semident, Semiflint, Flint, Pop, Sweet, Floury, Waxy ...'),
           'improvement' => self::str('Improvement status, e.g. Breeding material, Landrace, Cultivar.'),
           'era' => self::str('PublicBreeding, Landrace, ExPVP ...'), 'species' => self::str('Z.mays, Z.parviglumis ...'),
-          'trait' => self::str('GRIN descriptor key or name (KERNEL-WEIGHT-1000, Plant Height, Kernel Type); snpmaize_datasets lists the keys.'),
+          'trait' => self::str('GRIN descriptor or published trait, by key or name (KERNEL-WEIGHT-1000, Plant Height, Kernel Type, Mural2022.Silking_A); snpmaize_datasets lists the keys.'),
           'trait_value' => self::str('For coded descriptors: the code or its label (Flint, Red).'),
-          'trait_min' => array('type' => 'number', 'description' => 'For numeric descriptors: lowest accepted mean.'),
-          'trait_max' => array('type' => 'number', 'description' => 'For numeric descriptors: highest accepted mean.'),
+          'trait_min' => array('type' => 'number', 'description' => 'For numeric traits: lowest accepted value (the GRIN mean, or the published value).'),
+          'trait_max' => array('type' => 'number', 'description' => 'For numeric traits: highest accepted value (the GRIN mean, or the published value).'),
           'limit' => self::int('Lines to return (default 50, at most 200).', 1, 200))),
         'annotations' => self::ro()),
       array('name' => 'snpmaize_line', 'title' => 'One line: passport, traits, QC',
-        'description' => 'Everything Maize SNPToolBox knows about one line: passport (GRIN accession, origin, pedigree, subpopulation, panels), every GRIN trait observation decoded, its line QC, whether it is a NAM founder, and the curated (SNPCurate) alleles it carries, with permalinks.',
+        'description' => 'Everything Maize SNPToolBox knows about one line: passport (GRIN accession, origin, pedigree, subpopulation, panels), every GRIN trait observation decoded, its published trait values with their studies, its line QC, whether it is a NAM founder, and the curated (SNPCurate) alleles it carries, with permalinks.',
         'inputSchema' => array('type' => 'object', 'properties' => array(
           'line' => self::str('Line id (ZmG_B73), name (B73, Mo17, CML 103), GRIN accession (PI 550473) or genotype id (ZmG:B73).')), 'required' => array('line')),
         'annotations' => self::ro()),
@@ -358,13 +358,13 @@ final class SnpMcp {
         'inputSchema' => array('type' => 'object', 'properties' => array('gene' => $gene, 'dataset' => $ds), 'required' => array('gene')),
         'annotations' => self::ro()),
       array('name' => 'snpmaize_carriers', 'title' => 'Who carries a variant',
-        'description' => 'One site: its annotation and scores, genotype counts, the lines homozygous and heterozygous for the alternate allele (with passport), the breakdown by subpopulation and country, B73\'s genotype, the carriers\' line QC, the registry entry if it is a curated allele, and optionally the mean of a GRIN trait by genotype class.',
+        'description' => 'One site: its annotation and scores, genotype counts, the lines homozygous and heterozygous for the alternate allele (with passport), the breakdown by subpopulation and country, B73\'s genotype, the carriers\' line QC, the registry entry if it is a curated allele, and optionally the mean of a GRIN or published trait by genotype class.',
         'inputSchema' => array('type' => 'object', 'properties' => array(
           'site' => self::str('chr:pos or chr:pos:ref:alt on B73 v5, e.g. chr4:46648374:C:G.'),
           'curated' => self::str('A SNPCurate registry id (SC0001) instead of a site.'),
           'ref' => self::str('Reference allele, when chr:pos alone is ambiguous.'), 'alt' => self::str('Alternate allele.'),
           'dataset' => $ds,
-          'trait' => self::str('GRIN descriptor to summarise by genotype class (numeric: means; coded: counts).'),
+          'trait' => self::str('GRIN descriptor or published trait to summarise by genotype class (numeric: means; coded: counts).'),
           'limit' => self::int('Carrier names per class (default 50, at most 200; 0 for counts only).', 0, 200))),
         'oneOfArgs' => array('site', 'curated'), 'annotations' => self::ro()),
       array('name' => 'snpmaize_curated', 'title' => 'SNPCurate registry',
@@ -418,7 +418,7 @@ final class SnpMcp {
   public static function instructions() {
     return "Maize SNPToolBox is MaizeGDB's variant browser for the GRIN-linked 2026 release: 933 maize lines, each a USDA GRIN accession, "
          . "called at 46 million B73 v5 sites, with per-site AI damage scores (PlantCAD, Evo2, ESM), site QC, GRIN passport and trait "
-         . "descriptors, a registry of published alleles (SNPCurate), genome-wide identity-by-state and published GWAS. "
+         . "descriptors, published trait values (372 traits from 29 studies), a registry of published alleles (SNPCurate), genome-wide identity-by-state and published GWAS. "
          . "Coordinates are 1-based on B73 v5 (chr1..chr10). Start with snpmaize_datasets when unsure what a field means. "
          . "Genes are B73 v5 ids (Zm00001eb...); turn a gene name into an id with the MaizeGDB MCP (maizegdb_resolve, maizegdb_record) "
          . "at " . 'https://beta.maizegdb.org/mcp' . ", then query here. Lines resolve by id, name or GRIN accession. "
