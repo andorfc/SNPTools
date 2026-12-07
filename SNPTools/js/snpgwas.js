@@ -1370,7 +1370,14 @@
      with the data, rather than only living on-screen. */
   function csvSourceComment(entry) {
     let c = '# ' + entry.trait + ' - ' + measureShort(entry.measure) + ' · ' + entry.population + ' · ' + entry.publication + '\n';
-    if (entry.publicationUrl) c += '# For more information about this dataset, see ' + entry.publicationUrl + '\n';
+    if (entry.phenotypeSource) {
+      c += '# Original phenotype data: ' + entry.phenotypeSource +
+        (entry.phenotypeSourceUrl ? ' (' + entry.phenotypeSourceUrl + ')' : '') +
+        '; processed and analyzed in ' + entry.publication +
+        (entry.publicationUrl ? ' (' + entry.publicationUrl + ')' : '') + '\n';
+    } else if (entry.publicationUrl) {
+      c += '# For more information about this dataset, see ' + entry.publicationUrl + '\n';
+    }
     return c;
   }
 
@@ -2006,7 +2013,8 @@
         escAttr(activeEntry.population) + ' · ' + escAttr(activeEntry.publication) +
         (alt.length ? ' · ' + alt.length + ' other match' + (alt.length === 1 ? '' : 'es') + ' for this filter' : '') +
         ' <button class="gwx-picker-clear" id="gwxPickerClear" type="button">change dataset</button>' +
-        (activeEntry.publicationUrl ? doiNoteHTML(activeEntry.publicationUrl) : '') +
+        (activeEntry.phenotypeSource ? '<div class="gwx-picker-doi">' + phenotypeSourceHTML(activeEntry) + '</div>'
+          : activeEntry.publicationUrl ? doiNoteHTML(activeEntry.publicationUrl) : '') +
         '</div>' +
         (alt.length && cands.length <= CHIP_CAP ? chipListHTML(cands, activeEntry.id) : '');
     } else if (cands.length === 0) {
@@ -2205,6 +2213,19 @@
     });
   }
 
+  /* The study that originally measured the phenotypes this GWAS was run on,
+     when it differs from the publication that processed them and ran the
+     GWAS (e.g. NAM field data from Hung et al. 2012, plasticity and GWAS in
+     Tibbs-Cortes et al. 2024). */
+  function phenotypeSourceHTML(entry) {
+    if (!entry.phenotypeSource) return '';
+    const u = entry.phenotypeSourceUrl;
+    return 'Original phenotype data: ' + escAttr(entry.phenotypeSource) +
+      (u ? ' (<a href="' + escAttr(u) + '" target="_blank" rel="noopener">' + escAttr(u) + '</a>)' : '') +
+      (entry.publication ? '; processed and analyzed in ' + escAttr(entry.publication) +
+        (entry.publicationUrl ? ' (<a href="' + escAttr(entry.publicationUrl) + '" target="_blank" rel="noopener">' + escAttr(entry.publicationUrl) + '</a>)' : '') : '');
+  }
+
   function introHTML() {
     const totalMarkersStr = activeEntry.totalMarkers != null ? activeEntry.totalMarkers.toLocaleString() : DATA.n.toLocaleString();
     return '<div class="sec"><div class="bar"></div><div style="width:100%">' +
@@ -2216,7 +2237,8 @@
       '</b> · GWAS method: <b>' + escAttr(activeEntry.gwasMethod) + '</b><br>' +
       'Total markers: <b>' + totalMarkersStr + '</b> · Published significance threshold: <b>p &lt; ' + formatPValue(activeEntry.threshP) + '</b> (−log₁₀P &gt; ' + publishedThreshNegLog().toFixed(2) + ') (' + escAttr(activeEntry.thresholdMethod || 'SimpleM') + ', α=' + escAttr(activeEntry.thresholdAlpha) + ')· ' +
       'Significant markers: <b>' + publishedTotalSig().toLocaleString() + '</b>' +
-      (activeEntry.publicationUrl ? '<br>For more information about this dataset, see <a href="' + escAttr(activeEntry.publicationUrl) + '" target="_blank" rel="noopener">' + escAttr(activeEntry.publicationUrl) + '</a>' : '') +
+      (activeEntry.phenotypeSource ? '<br>' + phenotypeSourceHTML(activeEntry)
+        : activeEntry.publicationUrl ? '<br>For more information about this dataset, see <a href="' + escAttr(activeEntry.publicationUrl) + '" target="_blank" rel="noopener">' + escAttr(activeEntry.publicationUrl) + '</a>' : '') +
       '</p>' +
     '</div></div>';
   }

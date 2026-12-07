@@ -393,7 +393,8 @@ def t_datasets(args, site):
         'traits': {'descriptors': len(traits()['dictionary']), 'keys': sorted(traits()['dictionary']),
                    'lines_with_traits': sum(1 for s in traits()['samples'].values() if s.get('traits'))},
         'gwas': {'studies': len(gwas_manifest()), 'populations': sorted({g.get('population') for g in gwas_manifest()}),
-                 'publications': sorted({g.get('publication') for g in gwas_manifest()})},
+                 'publications': sorted({g.get('publication') for g in gwas_manifest()}),
+                 'phenotype_sources': sorted({g['phenotypeSource'] for g in gwas_manifest() if g.get('phenotypeSource')})},
         'tools': ['snpmaize_datasets', 'snpmaize_lines', 'snpmaize_line', 'snpmaize_variants', 'snpmaize_gene', 'snpmaize_carriers',
                   'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_gwas'],
         'caps': CAPS,
@@ -899,7 +900,8 @@ def gwas_hits(r, study, trait, significant, limit):
     hits.sort(key=lambda h: h['p'])
     return {'matched': len(hits), 'by_study': dict(by_study), 'hits': hits[:limit], 'truncated': len(hits) > limit,
             'studies': [{'id': g['id'], 'trait': g.get('trait'), 'category': g.get('traitCategory'), 'measure': g.get('measure'), 'population': g.get('population'),
-                         'publication': g.get('publication'), 'threshold_p': g.get('threshP'), 'method': g.get('gwasMethod')} for g in studies]}
+                         'publication': g.get('publication'), 'phenotype_source': g.get('phenotypeSource'),
+                         'threshold_p': g.get('threshP'), 'method': g.get('gwasMethod')} for g in studies]}
 
 
 def t_gwas(args, site):
@@ -912,6 +914,7 @@ def t_gwas(args, site):
         man = gwas_manifest()
         return {'studies': [{'id': g['id'], 'trait': g.get('trait'), 'category': g.get('traitCategory'), 'measure': g.get('measure'),
                              'population': g.get('population'), 'publication': g.get('publication'), 'publication_url': g.get('publicationUrl'),
+                             'phenotype_source': g.get('phenotypeSource'), 'phenotype_source_url': g.get('phenotypeSourceUrl'),
                              'threshold_p': g.get('threshP'), 'threshold_method': g.get('thresholdMethod'), 'markers': g.get('totalMarkers'),
                              'method': g.get('gwasMethod'), 'link': (site or '') + route('snpgwas', g['id'])} for g in man],
                 'note': 'Give a gene or region (and optionally study or trait) for hits; study alone lists its top hits genome-wide.',

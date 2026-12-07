@@ -393,7 +393,7 @@ final class SnpMcp {
           'top' => self::int('Most-similar lines to return (default 20, at most 100).', 1, 100))),
         'oneOfArgs' => array('line', 'lines'), 'annotations' => self::ro()),
       array('name' => 'snpmaize_gwas', 'title' => 'GWAS hits',
-        'description' => 'Published GWAS results carried by SNPGWAS (Tibbs-Cortes et al. 2024 NAM flowering, yield-component and morphology traits and the other studies in the manifest). With no arguments: the study list. With a gene (±10 kb by default) or region, and optionally a study or trait: the hits there, significant by the study\'s own threshold unless significant_only is false. With a study alone: its top hits genome-wide. Positions are B73 v5; the GWAS panels are not the Maize SNPToolBox lines.',
+        'description' => 'Published GWAS results carried by SNPGWAS (Tibbs-Cortes et al. 2024 NAM flowering, yield-component and morphology traits, on phenotypes originally measured by Hung et al. 2012a/b, and the other studies in the manifest; each study lists its phenotype_source). With no arguments: the study list. With a gene (±10 kb by default) or region, and optionally a study or trait: the hits there, significant by the study\'s own threshold unless significant_only is false. With a study alone: its top hits genome-wide. Positions are B73 v5; the GWAS panels are not the Maize SNPToolBox lines.',
         'inputSchema' => array('type' => 'object', 'properties' => array(
           'gene' => $gene, 'region' => $region, 'flank' => self::int('Base pairs around the gene (default 10,000; at most 50,000).', 0, 50000),
           'study' => self::str('Study id (tibbscortes2024_nam_dta_intcp) or a distinctive part of it.'),
