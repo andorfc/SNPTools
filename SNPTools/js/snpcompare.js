@@ -1019,7 +1019,7 @@ const SNPCompare = (function () {
       <text x="${W/2}" y="${H-14}" font-size="11" fill="#6b7280" text-anchor="middle">PCoA 1 — ${(100*res.v1).toFixed(1)}% of variation</text>
       <text x="16" y="${H/2}" font-size="11" fill="#6b7280" text-anchor="middle" transform="rotate(-90 16 ${H/2})">PCoA 2 — ${(100*res.v2).toFixed(1)}%</text>
       ${circles}${labels}</svg>
-      <div class="mtx-note" style="margin-top:10px">Classical multidimensional scaling of the distance matrix (1 − similarity).
+      <div class="mtx-note" style="margin-top:10px">Principal coordinates analysis (PCoA; classical multidimensional scaling) of the distance matrix (1 − similarity).
       Distances between unmeasurable pairs are imputed with the panel mean, so a poorly covered accession drifts toward the centre
       rather than to an extreme — points are faded in proportion to their mean missing data. Click a point to make it focal.${declutNote}${res.nonEuclid>0.05?` <b>These distances are not Euclidean</b> (the imputed pairs): a negative component worth ${(100*res.nonEuclid).toFixed(1)}% of the variation is left out, so the axis shares are approximate.`:''}</div>`;
     counter(`<b>${res.pts.length}</b> accessions placed · masking below <b>${thr.toLocaleString()}</b> co-called sites.${sitesUsedText()}`);
