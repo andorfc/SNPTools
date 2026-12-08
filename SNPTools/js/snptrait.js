@@ -99,6 +99,9 @@ const TRAIT = {
   rangeQ:{G:'', P:''}, // search text of each range block's trait list (kept while the sidebar redraws)
   colFilters:{},      // column key -> Set of kept values, for table columns that are not facets
   openFacets:new Set(), // phenotype checkbox sections the user opened (they start collapsed)
+  closedGroups:new Set(), // sidebar trait-group headings the user collapsed ('<section>|<group>'; they start open)
+  colGroupsOpen:new Set(), // column-picker trait groups the user opened ('<section>|<group>'; they start collapsed)
+  colSecClosed:new Set(),  // column-picker sections the user collapsed (Line details, GRIN, published; they start open)
   colKeys:null,       // the table's columns after ID, as column keys (null = the schema's default set)
   specs:new Map(),    // column key -> column description (traitColSpec), cached
   sort:null,         // {key, dir: 1 | -1}: the table's sort column (rows sort within each group)
@@ -155,7 +158,8 @@ function traitSourceParts(d){
   const also = d.alsoCompiledIn || [];
   const trials = [d.locations, d.years].filter(Boolean).join(' · ');
   const extra = [also.length ? 'also in ' + also.join(', ') : '', d.stat, d.population,
-                 trials ? 'Field trials: ' + trials : ''].filter(Boolean);
+                 trials ? 'Field trials: ' + trials : '', d.condition ? 'Measured in: ' + d.condition : '',
+                 d.qc ? 'Quality-control value (image-analysis error), not a biological trait' : ''].filter(Boolean);
   return {cites, extra};
 }
 /* plain text: "Buckler et al. 2009 (doi:10.1126/...) · via Hung et al. 2012b (doi:...) · BLUP · MAP" */
@@ -172,6 +176,27 @@ function traitSourceHTML(d){
 /* the curating paper a published trait is listed under: its compilation, or for a trait taken straight
    from its study (the stalk BLUPs) the compilation that also carries it */
 function traitCompilationOf(d){ return (d && (d.compilation || (d.alsoCompiledIn || [])[0])) || ''; }
+/* ---- trait groups (data/traits/<family>.trait_groups.tsv, written in by tools/apply_trait_groups.py) ----
+   Each dictionary entry carries a group (Yield & yield components, Plant stature & architecture, ...)
+   and the side-file's traitGroups gives their display order. The column picker, the range drop-downs
+   and the categorical sections list traits under these headings (GRIN and published apart). */
+function traitGroupOf(code){ return (code && (traitDict()[code] || {}).group) || 'Other'; }
+function traitGroupOrder(){ const tf = traitSideFile(); return (tf && tf !== 'loading' && tf.traitGroups) || []; }
+/* a column or facet key's trait code: 'tr:<code>', or a line field that holds a decoded GRIN descriptor */
+function traitCodeOfKey(k){ return k.startsWith('tr:') ? k.slice(3) : ((TRAIT.schema.grinFields || {})[k] || null); }
+/* items split into [group, items] in display order (items keep their order); codeOf(item) is its trait code */
+function traitByGroup(items, codeOf){
+  const m = new Map();
+  items.forEach(it => { const g = traitGroupOf(codeOf(it)); if (!m.has(g)) m.set(g, []); m.get(g).push(it); });
+  const ord = traitGroupOrder(), at = g => { const i = ord.indexOf(g); return i < 0 ? 999 : i; };
+  return [...m].sort((a, b) => at(a[0]) - at(b[0]) || a[0].localeCompare(b[0]));
+}
+/* published traits split into [study, items] by original study, A-Z (items keep their order) */
+function traitByStudy(items, codeOf){
+  const m = new Map();
+  items.forEach(it => { const st = (traitDict()[codeOf(it)] || {}).study || 'Other'; if (!m.has(st)) m.set(st, []); m.get(st).push(it); });
+  return [...m].sort((a, b) => a[0].localeCompare(b[0], undefined, {numeric:true, sensitivity:'base'}));
+}
 /* the compilations behind a list of published traits, as HTML links */
 function traitSourceLinks(list){
   const comp = new Map();
@@ -240,7 +265,7 @@ function traitRangeBlockHTML(g){
         <button class="link-btn" onclick="traitRemoveRange('${escAttrT(r.code)}')" title="Remove this range">×</button></div>`;
     }).join('');
     const note = G.published
-      ? `One value per line as published (BLUPs, BLUEs or means), grouped by original study and compiled by ${traitSourceLinks(list)}; the trait's citations are shown when it is picked.`
+      ? `One value per line as published (BLUPs, BLUEs or means), compiled by ${traitSourceLinks(list)}; each name gives its original study, and the trait's citations are shown when it is picked.`
       : 'Per-accession mean of GRIN evaluation records.';
     const q = TRAIT.rangeQ[G.g] || '';
     return `<div class="facet-block tr-range"><h4>${escT(G.title)}</h4>
@@ -260,7 +285,7 @@ function traitRangeBlockHTML(g){
    compilation and original column name */
 function traitRangeHaystack(t){
   const d = traitDict()[t.code] || {};
-  return [t.name, t.unit, d.category, d.study, (d.alsoIn || []).join(' '), d.compilation, (d.alsoCompiledIn || []).join(' '),
+  return [t.name, t.unit, d.category, d.group, d.subgroup, d.condition, d.study, (d.alsoIn || []).join(' '), d.compilation, (d.alsoCompiledIn || []).join(' '),
           d.originalName, d.population, t.code].filter(Boolean).join(' ').toLowerCase();
 }
 /* a range block's traits that match its search text: every word must occur */
@@ -273,21 +298,22 @@ function traitRangeMatches(G, list){
 function traitRangeListSize(G, list){
   if (!(TRAIT.rangeQ[G.g] || '').trim()) return 1;
   const shown = traitRangeMatches(G, list);
-  const rows = shown.length + (G.published ? new Set(shown.map(t => t.study)).size : 0);
+  const rows = shown.length + new Set(shown.map(t => traitGroupOf(t.code))).size
+    + (G.published ? new Set(shown.map(t => traitGroupOf(t.code) + '|' + t.study)).size : 0);
   return Math.max(2, Math.min(10, rows));
 }
 function traitRangeMatchText(G, list){ const n = traitRangeMatches(G, list).length; return `${n} of ${list.length}`; }
-/* the <option>s of a range block (matching its search); published traits in one group per original study, A-Z */
+/* the <option>s of a range block (matching its search), under one heading per trait group, A-Z within it.
+   Published traits are listed by original study within their group: a <select> cannot nest groups, so
+   each study is a disabled option row heading its traits (indented). */
 function traitRangeOptsHTML(G, list){
   const shown = traitRangeMatches(G, list);
   if (!shown.length) return '<option value="" disabled selected>No matching traits</option>';
-  const opt = t => `<option value="${escAttrT(t.code)}">${escT(t.name)}${t.unit ? ' (' + escT(t.unit) + ')' : ''} · ${t.n}</option>`;
-  if (!G.published) return shown.map(opt).join('');
-  const byStudy = {};
-  shown.forEach(t => (byStudy[t.study] = byStudy[t.study] || []).push(t));
-  return Object.keys(byStudy)
-    .sort((a, b) => !a ? -1 : !b ? 1 : a.localeCompare(b, undefined, {numeric:true, sensitivity:'base'}))
-    .map(st => st ? `<optgroup label="${escAttrT(st)}">${byStudy[st].map(opt).join('')}</optgroup>` : byStudy[st].map(opt).join('')).join('');
+  const ind = G.published ? '   ' : '';
+  const opt = t => `<option value="${escAttrT(t.code)}">${ind}${escT(t.name)}${t.unit ? ' (' + escT(t.unit) + ')' : ''} · ${t.n}</option>`;
+  return traitByGroup(shown, t => t.code).map(([g, ts]) => `<optgroup label="${escAttrT(g)}">${G.published
+      ? traitByStudy(ts, t => t.code).map(([st, ss]) => `<option disabled class="tr-study">${escT(st)}</option>${ss.map(opt).join('')}`).join('')
+      : ts.map(opt).join('')}</optgroup>`).join('');
 }
 /* typing in a range block's search box: rebuild only its drop-down (the box keeps focus), keep the
    picked trait when it still matches, and update the count and hint */
@@ -603,7 +629,17 @@ function traitRenderFacets(){
         title="${f.n != null ? escAttrT(f.n + ' lines with a value') : ''}"><span class="caret">${ICONS.caret}</span><span class="fb-l">${escT(label)}</span><span class="fb-n">${f.n != null ? f.n : ''}</span></button>${ticked}</h4>${items}</div>`;
   };
   const sec = id => list.filter(f => f.section === id).map(block).filter(Boolean).join('');
-  const line = sec('line'), grin = sec('grin'), pub = sec('pub');
+  /* phenotype sections: under one collapsible heading per trait group (open until collapsed), A-Z within it.
+     A collapsed heading still says how many of its sections have ticked values. */
+  const secByGroup = id => traitByGroup(list.filter(f => f.section === id), f => traitCodeOfKey(f.key))
+    .map(([g, fs]) => {
+      const key = id + '|' + g, open = !TRAIT.closedGroups.has(key);
+      const active = fs.filter(f => TRAIT.facets[f.key] && TRAIT.facets[f.key].size).length;
+      const h = open ? fs.map(block).filter(Boolean).join('') : '';
+      return `<div class="facet-grp${open ? ' op' : ''}"><button type="button" class="fg-tog" onclick="traitToggleGroupOpen('${escAttrT(key)}')"
+        aria-expanded="${open}"><span class="caret">${ICONS.caret}</span><span class="fg-l">${escT(g)}</span>${active ? `<span class="fg-a">${active} in use</span>` : ''}<span class="fg-n">${fs.length}</span></button></div>${h ? `<div class="facet-grp-body">${h}</div>` : ''}`;
+    }).join('');
+  const line = sec('line'), grin = secByGroup('grin'), pub = secByGroup('pub');
   const rG = traitRangeBlockHTML('G'), rP = traitRangeBlockHTML('P');
   box.innerHTML = `
     <div class="facet-head">
@@ -616,8 +652,8 @@ function traitRenderFacets(){
       unticked value would add.</div>
     ${traitColFilterBlockHTML()}
     ${line ? `<div class="facet-sec">Line details</div>${line}` : ''}
-    ${rG || grin ? `<div class="facet-sec">GRIN phenotypes</div>${rG}${grin ? `<div class="facet-sub">Categorical GRIN phenotypes · A–Z</div>${grin}` : ''}` : ''}
-    ${rP || pub ? `<div class="facet-sec">Published phenotypes <span class="facet-sec-n">not from GRIN</span></div>${rP}${pub ? `<div class="facet-sub">Categorical published phenotypes · A–Z</div>${pub}` : ''}` : ''}
+    ${rG || grin ? `<div class="facet-sec">GRIN phenotypes</div>${rG}${grin ? `<div class="facet-sub">Categorical GRIN phenotypes</div>${grin}` : ''}` : ''}
+    ${rP || pub ? `<div class="facet-sec">Published phenotypes <span class="facet-sec-n">not from GRIN</span></div>${rP}${pub ? `<div class="facet-sub">Categorical published phenotypes</div>${pub}` : ''}` : ''}
     ${line || grin || pub || rG || rP ? '' : '<div class="facet-empty">No metadata to filter.</div>'}`;
   box.querySelectorAll('.facet-all input[data-indet]').forEach(i => { i.indeterminate = true; });
   traitRangeHint();
@@ -629,6 +665,10 @@ function traitFacetAll(k, on){
   if (on) Object.keys(traitFacetCounts([k])[k] || {}).forEach(v => TRAIT.facets[k].add(v));
   else TRAIT.facets[k].clear();
   traitRenderTable(); traitRenderFacets(); traitStatus();
+}
+function traitToggleGroupOpen(key){
+  TRAIT.closedGroups.has(key) ? TRAIT.closedGroups.delete(key) : TRAIT.closedGroups.add(key);
+  traitRenderFacets();
 }
 function traitToggleFacetOpen(k){
   TRAIT.openFacets.has(k) ? TRAIT.openFacets.delete(k) : TRAIT.openFacets.add(k);
@@ -1060,9 +1100,9 @@ function traitColumnSections(){
   const direct = [...new Set(lit.filter(t => !(traitDict()[t.code] || {}).compilation)
     .map(t => { const d = traitDict()[t.code] || {}; return (d.study ? d.study + ' ' : '') + (t.url || ''); }).filter(Boolean))];
   return [
-    {title:'Line details', items:fields.filter(f => !(f.key in gf))},
-    {title:'GRIN phenotypes', items:pheno.sort(traitByLabel)},
-    {title:'Published traits (not from GRIN)', items:lit,
+    {title:'Line details', items:fields.filter(f => !(f.key in gf)), collapsible:true},
+    {title:'GRIN phenotypes', items:pheno.sort(traitByLabel), grouped:true, collapsible:true},
+    {title:'Published traits (not from GRIN)', items:lit, grouped:true, byStudy:true, collapsible:true,
      note:'One value per line as published (BLUPs, BLUEs or means); each name gives the original study'
        + (comps.length ? '; compiled by ' + comps.join(' and ') : '') + (direct.length ? '; from ' + direct.join(', ') : '') + '. Not GRIN evaluation records.'},
   ];
@@ -1098,16 +1138,50 @@ function traitColsPickList(){
         onchange="traitColsToggle(this.value, this.checked)">
       <span class="tv" title="${escAttrT(e.label)}">${escT(e.label)}</span><span class="tn">${e.n}</span></label>`;
   };
-  const match = e => !q || e.label.toLowerCase().includes(q) || (e.category || '').toLowerCase().includes(q);
-  let html = '<div class="tcp-sec">Always shown: ID</div>';
+  /* a column is found by its name, category, and for a trait its group and subgroup */
+  const match = e => { if (!q) return true;
+    const code = traitCodeOfKey(e.key), d = code ? (traitDict()[code] || {}) : {};
+    return [e.label, e.category, d.group, d.subgroup].some(s => (s || '').toLowerCase().includes(q)); };
+  let html = '<div class="tcp-sec">Always shown: ID</div>', any = false;   // any: some section has a match (it may be collapsed)
   traitColumnSections().forEach(sec => {
     const items = sec.items.filter(match);
     if (!items.length) return;
-    html += `<div class="tcp-sec">${escT(sec.title)}</div>${sec.note ? `<div class="tcp-note">${escT(sec.note)}</div>` : ''}${items.map(row).join('')}`;
+    any = true;
+    /* trait sections: one collapsible heading per trait group (collapsed until opened; all open while
+       searching), saying how many of its columns are shown; published traits by study within a group */
+    const body = sec.grouped
+      ? traitByGroup(items, e => traitCodeOfKey(e.key)).map(([g, es]) => {
+          const key = sec.title + '|' + g, open = !!q || TRAIT.colGroupsOpen.has(key);
+          const on = es.filter(e => shown.has(e.key)).length;
+          const head = `<div class="tcp-grp${open ? ' op' : ''}"><button type="button" class="tcp-gtog" onclick="traitColsGroupToggle('${escAttrT(key)}')"
+            aria-expanded="${open}"><span class="caret">${ICONS.caret}</span><span class="tcp-gl">${escT(g)}</span><span class="tcp-gn">${on ? on + ' of ' : ''}${es.length}</span></button></div>`;
+          if (!open) return head;
+          return head + (sec.byStudy
+            ? traitByStudy(es, e => traitCodeOfKey(e.key)).map(([st, ss]) => `<div class="tcp-study">${escT(st)}</div>${ss.map(row).join('')}`).join('')
+            : es.map(row).join(''));
+        }).join('')
+      : items.map(row).join('');
+    /* a collapsible section (all three): its heading toggles it (open until collapsed; open while searching) */
+    if (sec.collapsible){
+      const open = !!q || !TRAIT.colSecClosed.has(sec.title), on = items.filter(e => shown.has(e.key)).length;
+      html += `<div class="tcp-sec tcp-sec-tog${open ? ' op' : ''}"><button type="button" class="tcp-gtog" onclick="traitColsSecToggle('${escAttrT(sec.title)}')"
+        aria-expanded="${open}"><span class="caret">${ICONS.caret}</span><span class="tcp-gl">${escT(sec.title)}</span><span class="tcp-gn">${on ? on + ' of ' : ''}${items.length}</span></button></div>`
+        + (open ? (sec.note ? `<div class="tcp-note">${escT(sec.note)}</div>` : '') + body : '');
+      return;
+    }
+    html += `<div class="tcp-sec">${escT(sec.title)}</div>${sec.note ? `<div class="tcp-note">${escT(sec.note)}</div>` : ''}${body}`;
   });
   const tf = traitSideFile();
   if (tf === 'loading') html += '<div class="tcm-none">Loading GRIN phenotypes…</div>';
-  list.innerHTML = html.includes('tcm-row') || tf === 'loading' ? html : '<div class="tcm-none">No matching columns</div>';
+  list.innerHTML = any || tf === 'loading' ? html : '<div class="tcm-none">No matching columns</div>';
+}
+function traitColsSecToggle(title){
+  TRAIT.colSecClosed.has(title) ? TRAIT.colSecClosed.delete(title) : TRAIT.colSecClosed.add(title);
+  traitColsPickList();
+}
+function traitColsGroupToggle(key){
+  TRAIT.colGroupsOpen.has(key) ? TRAIT.colGroupsOpen.delete(key) : TRAIT.colGroupsOpen.add(key);
+  traitColsPickList();
 }
 function traitColsToggle(key, on){
   const keys = traitColKeys().filter(k => k !== key);
@@ -1534,6 +1608,25 @@ function injectTraitCSS(){
   .facet-sec-n{font-weight:500;font-size:11px;color:var(--muted);margin-left:4px}
   /* same look as the .facet-block h4 headings (e.g. GRIN CONTINUOUS PHENOTYPES) */
   .facet-sub{margin:12px 0 2px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  /* trait-group heading inside a phenotype section (Yield & yield components, ...) */
+  /* sidebar: a tinted band in bold navy, so it reads above the (uppercase, muted) trait rows indented under it */
+  .facet-grp{margin:10px 0 3px;padding:3px 8px;background:var(--blue-50,#eaf1ff);border-radius:6px;
+    font-size:12.5px;font-weight:700;color:var(--navy,#13264a)}
+  .facet-grp:hover{background:#dde8fd}
+  .facet-grp .fg-tog .caret{color:var(--navy,#13264a)}
+  .facet-grp .fg-tog .caret svg{width:12px;height:12px}
+  .facet-grp .fg-n{color:var(--muted)}
+  .facet-grp-body{margin:0 0 6px 9px;padding-left:8px;border-left:2px solid var(--line)}
+  .fg-tog,.tcp-gtog{all:unset;cursor:pointer;display:flex;align-items:center;gap:5px;width:100%;box-sizing:border-box;padding:2px 0}
+  .fg-tog:focus-visible,.tcp-gtog:focus-visible{outline:2px solid var(--accent,#2f6ad0);outline-offset:1px;border-radius:3px}
+  .fg-tog .caret,.tcp-gtog .caret{display:inline-flex;transition:transform .15s;color:var(--muted)}
+  .fg-tog .caret svg,.tcp-gtog .caret svg{width:11px;height:11px}
+  .facet-grp.op .caret,.tcp-grp.op .caret,.tcp-sec-tog.op .caret{transform:rotate(90deg)}
+  .tcp-sec-tog .tcp-gtog{padding:0}
+  .tcp-sec-tog .tcp-gn{text-transform:none;letter-spacing:0}
+  .fg-l,.tcp-gl{flex:1;min-width:0}
+  .fg-n,.tcp-gn{font-family:var(--mono);font-size:10.5px;font-weight:400;color:var(--faint)}
+  .fg-a{font-size:10.5px;font-weight:600;color:var(--blue,#2563eb)}
   .facet-block.fb-col{margin:2px 0}
   .fb-col h4{display:flex;align-items:center;gap:4px;margin:0}
   .fb-tog{all:unset;cursor:pointer;display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:3px 0;
@@ -1560,6 +1653,7 @@ function injectTraitCSS(){
   .tr-range .tr-q input{flex:1;min-width:0;font-size:12px;padding:4px 7px;border:1px solid var(--line);border-radius:7px}
   .tr-range .tr-qn{font-size:11px;color:var(--muted);white-space:nowrap}
   .tr-range select.tr-sel[size]:not([size="1"]){padding:2px}
+  .tr-range .tr-sel option.tr-study{font-style:italic;color:var(--muted)}
   .tr-range .tr-sel{width:100%;font-size:12px;padding:5px;border:1px solid var(--line);border-radius:7px;background:#fff}
   .tr-range .tr-mm{display:flex;gap:5px;align-items:center;margin-top:6px}
   .tr-range .tr-mm input{width:70px;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:6px}
@@ -1642,6 +1736,8 @@ function injectTraitCSS(){
   .tcp-list{max-height:380px}
   .tcp-sec{padding:8px 12px 3px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);
     background:#fbfcfe;position:sticky;top:0;z-index:1}
+  .tcp-grp{margin:4px 12px 1px;padding-left:5px;border-left:3px solid var(--line);font-size:11.5px;font-weight:600;color:var(--ink)}
+  .tcp-study{padding:4px 12px 1px 26px;font-size:10.5px;font-style:italic;color:var(--muted)}
   .tcp-list .tcm-row input[disabled]+.tv{color:var(--muted)}
   .tcp-note{padding:2px 12px 5px;font-size:11px;line-height:1.35;color:var(--muted);word-break:break-word}
   .trait-qbtns .qbtn svg{width:13px;height:13px;vertical-align:-2px}
