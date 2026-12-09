@@ -485,7 +485,7 @@ function traitPickDataset(id){
    traitFacetList(): every checkbox section, as {key, label, section, n}:
      'line' -- the schema's facets that are not phenotypes (panel, origin, subpopulation, ...)
      'grin' -- categorical GRIN phenotypes: the schema facets that hold a decoded GRIN descriptor
-               (schema.grinFields: kernel type, cob colour, ...) and every other coded or text
+               (schema.grinFields: kernel type, cob color, ...) and every other coded or text
                GRIN descriptor in the trait side-file (key 'tr:<code>'), A-Z
      'pub'  -- categorical traits from a published study (class LITERATURE*, traitIsPublished), A-Z
    Continuous traits are not here: they are filtered by range (traitRangeBlockHTML).
@@ -1088,7 +1088,7 @@ function traitByLabel(a, b){ return a.label.localeCompare(b.label, undefined, {n
 /* The columns on offer, in sections (the Columns picker and the "everything" download):
    - Line details: passport, panel and line-QC fields.
    - GRIN phenotypes, A-Z: every GRIN evaluation descriptor in the side-file, plus the line
-     fields that hold a decoded GRIN descriptor (schema.grinFields: kernel type, cob colour, ...),
+     fields that hold a decoded GRIN descriptor (schema.grinFields: kernel type, cob color, ...),
      which stand in for that descriptor (the same values, and their filter is the sidebar's).
    - Published traits: values from a study rather than GRIN (class LITERATURE*, traitIsPublished). */
 function traitColumnSections(){

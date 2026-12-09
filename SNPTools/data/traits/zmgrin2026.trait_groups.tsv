@@ -437,12 +437,12 @@ HETEROTIC	Qualitative descriptors & accession information	Accession information 
 HETEROZYGOSITY	Qualitative descriptors & accession information	Accession information (core, heterotic group, heterozygosity, marker, notes)			GRIN	Heterozygosity percentage
 NOTES	Qualitative descriptors & accession information	Accession information (core, heterotic group, heterozygosity, marker, notes)			GRIN	Notes and Remarks
 P_PHI024	Qualitative descriptors & accession information	Accession information (core, heterotic group, heterozygosity, marker, notes)			GRIN	P-PHI024-CCT(SSR)
-ALEURONE-COLOR	Qualitative descriptors & accession information	Colour			GRIN	Aleurone Color
-COB-COLOR	Qualitative descriptors & accession information	Colour			GRIN	Cob Color
-ENDOSPERM-COLOR	Qualitative descriptors & accession information	Colour			GRIN	Endosperm Color
-KERNEL-COLOR	Qualitative descriptors & accession information	Colour			GRIN	Kernel Color
-PERICARP-COLOR	Qualitative descriptors & accession information	Colour			GRIN	Pericarp Color
-SILK-SCAR	Qualitative descriptors & accession information	Colour			GRIN	Colored Silk Scar
+ALEURONE-COLOR	Qualitative descriptors & accession information	Color			GRIN	Aleurone Color
+COB-COLOR	Qualitative descriptors & accession information	Color			GRIN	Cob Color
+ENDOSPERM-COLOR	Qualitative descriptors & accession information	Color			GRIN	Endosperm Color
+KERNEL-COLOR	Qualitative descriptors & accession information	Color			GRIN	Kernel Color
+PERICARP-COLOR	Qualitative descriptors & accession information	Color			GRIN	Pericarp Color
+SILK-SCAR	Qualitative descriptors & accession information	Color			GRIN	Colored Silk Scar
 EAR-SHAPE	Qualitative descriptors & accession information	Shape / type			GRIN	Ear Shape
 GLUME-DEVELOPMENT	Qualitative descriptors & accession information	Shape / type			GRIN	Glume Development
 KERNEL-ROW-ARRANGEMENT	Qualitative descriptors & accession information	Shape / type			GRIN	Kernel Row Arrangement

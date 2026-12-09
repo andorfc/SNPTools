@@ -51,8 +51,8 @@ PANEL_META = {
 # coded / nominal descriptors surfaced as facets  (trait_code -> (facet key, label))
 CODED_FACETS = OrderedDict([
     ("KERNEL-TYPE",  ("kernelType", "Kernel type")),
-    ("COB-COLOR",    ("cobColor",   "Cob colour")),
-    ("KERNEL-COLOR", ("kernelColor","Kernel colour")),
+    ("COB-COLOR",    ("cobColor",   "Cob color")),
+    ("KERNEL-COLOR", ("kernelColor","Kernel color")),
     ("STEWARTS-WILT",("stewartsWilt","Stewart's wilt score")),
 ])
 # KERNEL-ROW-NUMBER: 485 of 841 v1 values are 0 (not a possible row count), i.e. the GRIN
