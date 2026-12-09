@@ -8,6 +8,8 @@ SNPTools/localdev/server.port
 SNPTools/localdev/server.log
 SNPTools/localdev/out/
 SNPTools/localdev/node_modules/
+SNPTools/localdev/harness/node_modules/
+SNPTools/localdev/harness/package-lock.json
 
 # Python bytecode caches
 __pycache__/

@@ -42,7 +42,7 @@ failure is an `isError` result with `error.code` one of `invalid_params`, `not_f
 | `snpmaize_curated` | the SNPCurate registry: one record, or the list by gene, text, mark, role | `id`, `gene`, `query`, `mark`, `role`, `limit` |
 | `snpmaize_alleles` | genotypes of lines at sites, with favorable-allele carry calls for curated sites | `lines` or `founders`, `sites`, `dataset` |
 | `snpmaize_similarity` | identity-by-state: genome-wide nearest lines from the precomputed matrix, or computed in a gene/region (focal vs panel, or all pairs) | `line`, `lines`, `gene`, `region`, `mode`, `sites`, `top`, `dataset` |
-| `snpmaize_gwas` | the GWAS studies; hits in a gene/region, by study or trait; a study's top hits | `gene`, `region`, `flank`, `study`, `trait`, `significant_only`, `limit` |
+| `snpmaize_gwas` | the GWAS studies (published, and GRIN traits run on this release's MAP and WiDiv lines); hits in a gene/region, by study or trait; a study's top hits; by the published threshold (GRIN traits: SimpleM, α 0.05) or `threshold` = simplem / bonferroni / fdr (q ≤ α, GRIN traits only). GRIN-trait hits carry `p_spa` (saddlepoint-corrected) with `q` and `n` instead of `p` | `gene`, `region`, `flank`, `study`, `trait`, `significant_only`, `threshold`, `alpha`, `limit` |
 
 Conventions: coordinates are 1-based on B73 v5 (chr1..chr10); genes are `Zm00001eb` ids (a transcript id or a
 registry symbol such as `tga1` is accepted); lines resolve by id (`ZmG_B73`), name (`B73`), GRIN accession

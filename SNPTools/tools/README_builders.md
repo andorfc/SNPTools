@@ -7,6 +7,7 @@ All builders are Python 3.8+ standard library unless noted. Outputs mirror `SNPT
 | `build_maize_samples.py` | `data/zmgrin2026_samples.tsv` | T0 population members, `grz2023_grin_crosswalk.tsv`, optional `--release-manifest` (vcf_name -> sample_id as written to the release VCFs) and `--extra-samples` (separately called lines) |
 | `build_maize_trait_catalog.py` | `js/zmgrin.catalog.js` (`SNP_CATALOG.families.zmgrin2026`, `SNPTRAIT_SCHEMA.zmgrin2026`), `data/traits/zmgrin2026.traits.json` | samples TSV, T5 passport/geo, T4b trait summary, T4c trait dictionary, crosswalk |
 | `build_published_traits.py` (openpyxl) | adds published traits to `data/traits/zmgrin2026.traits.json` (`make published-traits`; run after `make catalog`, which rewrites the file) | Mural et al. 2022 Data Files S2 + S3 (doi:10.1093/gigascience/giac080), Khaipho-Burch et al. 2023 S3 Table (doi:10.1371/journal.pgen.1010664) |
+| `build_grin_gwas.py` | `data/gwas/grin2026_fastgwa_<panel>_<trait>.csv`, `data/gwas/grin2026_fastgwa.samples.json`, the four `grin2026_*` entries of `data/gwas/manifest.json` (`make grin-gwas`) | the fastGWA-GLMM FDR export (`fastgwa_final_<Ames282\|WiDiv>/<COB_RED\|KERNEL_YELLOW>_logP3.csv.gz`), `color_phenotypes_by_vcf_sample.tsv` |
 | `build_maize_snpgeo_data.py` | `js/snpgeo.regions.js` (and `data/geo/countries.geo.json`) | Natural Earth admin-0, samples TSV, T5, crosswalk |
 | `build_geo_layers.py` | `data/geo/countries.geo.json`, `data/geo/admin1_na.geo.json` | Natural Earth v5.1.2 admin-0 110m, admin-1 10m (see `data/geo/PROVENANCE.md`) |
 | `vcf_to_h5.py` (h5py, numpy) | `hdf5/grin2026/zmgrin2026_<chr>_impute.h5` | one release VCF per chromosome |
@@ -56,6 +57,19 @@ are left out (already in the file as the `-BLUP` descriptors, which the builder 
 The values sit column-wise in `publishedValues`; `js/snptrait.js` and `tools/snpq.py` expand them on load.
 Built 2026-12-07: 156 + 211 traits, 897 + 276 lines, 131,499 values; `published` records the sha256 of
 each source file. Re-running replaces what an earlier run added.
+
+## build_grin_gwas.py (GRIN-trait GWAS for GWAS Explorer)
+
+GWAS Explorer's "GRIN traits" source: GCTA fastGWA-GLMM (`--fastGWA-mlm-binary`, shown as MLM) on two binary GRIN
+descriptors in the MAP (results folder `Ames282`) and WiDiv lines of this release: KERNEL-COLOR (1 = YELLOW or
+ORANGE-RED, 0 = WHITE) and COB-COLOR (1 = RED, 0 = WHITE); other values are left out (counts per value in each
+entry's `excludedValues`). The CSVs keep the explorer's nine columns, except that the ninth is `p_SPA`
+(saddlepoint-corrected P; the published studies' `p` is unadjusted), then `N` and `q` (Benjamini-Hochberg over all
+markers tested). Thresholds: SimpleM (default, α 0.05; Meff MAP 332,333, WiDiv 783,953), Bonferroni (markers MAP
+13,378,663, WiDiv 12,086,941) and FDR (largest p_SPA with q <= α, computed in the browser and by `snpq.py`). Entries
+carry `thresholdPublished: false`, `source: "grin"`, `pColumn`, `fdrColumn`, and `samplesFile` (the case and control
+lines of each GWAS, which the SNPVersity hand-off sends). With `--merge`, earlier `grin2026_*` entries are replaced.
+Built 2026-12-09; the FDR counts (n at q < 0.05 / 0.10) equal the run's `fdr_summary_final.tsv`.
 
 ## build_site_qc.py (site QC sidecars and line QC)
 

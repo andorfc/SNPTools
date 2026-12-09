@@ -393,12 +393,15 @@ final class SnpMcp {
           'top' => self::int('Most-similar lines to return (default 20, at most 100).', 1, 100))),
         'oneOfArgs' => array('line', 'lines'), 'annotations' => self::ro()),
       array('name' => 'snpmaize_gwas', 'title' => 'GWAS hits',
-        'description' => 'Published GWAS results carried by SNPGWAS (Tibbs-Cortes et al. 2024 NAM flowering, yield-component and morphology traits, on phenotypes originally measured by Hung et al. 2012a/b, and the other studies in the manifest; each study lists its phenotype_source). With no arguments: the study list. With a gene (±10 kb by default) or region, and optionally a study or trait: the hits there, significant by the study\'s own threshold unless significant_only is false. With a study alone: its top hits genome-wide. Positions are B73 v5; the GWAS panels are not the Maize SNPToolBox lines.',
+        'description' => 'GWAS results carried by GWAS Explorer: published studies (Tibbs-Cortes et al. 2024 NAM flowering, yield-component and morphology traits, on phenotypes originally measured by Hung et al. 2012a/b; each lists its phenotype_source) and GRIN traits (source "GRIN traits": Maize SNPToolBox\'s own GWAS of binary GRIN descriptors, kernel color and cob color, on this release\'s MAP and WiDiv lines; no publication yet). With no arguments: the study list. With a gene (±10 kb by default) or region, and optionally a study or trait: the hits there, significant by each study\'s published threshold (GRIN traits: SimpleM, alpha 0.05) unless threshold or significant_only say otherwise. With a study alone: its top hits genome-wide. Hits carry p for the published studies and p_spa (saddlepoint-corrected) with q (FDR) and n for the GRIN traits. Positions are B73 v5; the NAM GWAS was run on RILs, not on the lines here.',
         'inputSchema' => array('type' => 'object', 'properties' => array(
           'gene' => $gene, 'region' => $region, 'flank' => self::int('Base pairs around the gene (default 10,000; at most 50,000).', 0, 50000),
           'study' => self::str('Study id (tibbscortes2024_nam_dta_intcp) or a distinctive part of it.'),
           'trait' => self::str('Trait or category text, e.g. Days to Anthesis, Flowering Time.'),
-          'significant_only' => self::bool('Only hits at or below the study threshold (default true).'), 'limit' => $limit)),
+          'significant_only' => self::bool('Only hits at or below the study threshold (default true).'),
+          'threshold' => self::str('Which threshold decides significance: default (each study\'s published one; GRIN traits SimpleM), simplem, bonferroni (alpha over the effective / total marker count) or fdr (q <= alpha; GRIN traits only).', array('enum' => array('default', 'simplem', 'bonferroni', 'fdr'))),
+          'alpha' => array('type' => 'number', 'description' => 'Alpha for threshold simplem, bonferroni or fdr (default 0.05).', 'exclusiveMinimum' => 0, 'exclusiveMaximum' => 1),
+          'limit' => $limit)),
         'annotations' => self::ro()),
     );
     $tools = array();
@@ -418,7 +421,7 @@ final class SnpMcp {
   public static function instructions() {
     return "Maize SNPToolBox is MaizeGDB's variant browser for the GRIN-linked 2026 release: 933 maize lines, each a USDA GRIN accession, "
          . "called at 46 million B73 v5 sites, with per-site AI damage scores (PlantCAD, Evo2, ESM), site QC, GRIN passport and trait "
-         . "descriptors, published trait values (372 traits from 29 studies), a registry of published alleles (SNPCurate), genome-wide identity-by-state and published GWAS. "
+         . "descriptors, published trait values (372 traits from 29 studies), a registry of published alleles (SNPCurate), genome-wide identity-by-state, published GWAS and GWAS of GRIN traits. "
          . "Coordinates are 1-based on B73 v5 (chr1..chr10). Start with snpmaize_datasets when unsure what a field means. "
          . "Genes are B73 v5 ids (Zm00001eb...); turn a gene name into an id with the MaizeGDB MCP (maizegdb_resolve, maizegdb_record) "
          . "at " . 'https://beta.maizegdb.org/mcp' . ", then query here. Lines resolve by id, name or GRIN accession. "

@@ -20,17 +20,21 @@ EXTRA_SAMPLES ?=
 MURAL_S2 ?=
 MURAL_S3 ?=
 KB_S3 ?=
+# GRIN-trait GWAS (make grin-gwas): the fastGWA-GLMM FDR export (fastgwa_final_<panel>/<trait>_logP3.csv.gz) and the phenotype table
+GRIN_GWAS_RESULTS ?=
+GRIN_GWAS_PHENO ?=
 # release VCFs, one per chromosome: $(RELEASE_VCF_DIR)/grz2023_release_v1.4_all_chr<N>.vcf.gz
 RELEASE_VCF_DIR ?=
 CHRS := 1 2 3 4 5 6 7 8 9 10
 # stores processed in parallel by the site-QC builder
 JOBS ?= 4
 
-.PHONY: help samples catalog published-traits trait-groups regions geo-layers store site-qc site-qc-hq site-qc-check score-cal curate sites-split local-store local-hq-store start stop test
+.PHONY: help samples catalog published-traits grin-gwas trait-groups regions geo-layers store site-qc site-qc-hq site-qc-check score-cal curate sites-split local-store local-hq-store start stop test
 help:
 	@echo "samples     data/zmgrin2026_samples.tsv       (T0= CROSSWALK= [RELEASE_MANIFEST=] [EXTRA_SAMPLES=])"
 	@echo "catalog     js/zmgrin.catalog.js + data/traits (T5= T4B= T4C= CROSSWALK=); then run published-traits"
 	@echo "published-traits  add the Mural 2022 + Khaipho-Burch 2023 published traits to data/traits (MURAL_S2= MURAL_S3= KB_S3=; needs openpyxl); then trait-groups"
+	@echo "grin-gwas   GWAS Explorer's GRIN-trait GWAS: data/gwas/grin2026_* + manifest entries (GRIN_GWAS_RESULTS= GRIN_GWAS_PHENO=)"
 	@echo "trait-groups  file every trait under its Accession Explorer group (data/traits/zmgrin2026.trait_groups.tsv)"
 	@echo "regions     js/snpgeo.regions.js               (T5= CROSSWALK=)"
 	@echo "geo-layers  data/geo/*.geo.json from Natural Earth v5.1.2"
@@ -57,6 +61,8 @@ published-traits:
 	$(PY) tools/apply_trait_groups.py
 trait-groups:
 	$(PY) tools/apply_trait_groups.py
+grin-gwas:
+	$(PY) tools/build_grin_gwas.py --results $(GRIN_GWAS_RESULTS) --phenotypes $(GRIN_GWAS_PHENO) --merge
 $(NE_DIR)/%.geojson:
 	mkdir -p $(NE_DIR) && curl -fsSL -o $@ $(NE_RAW)/$*.geojson
 regions: $(NE_DIR)/ne_110m_admin_0_countries.geojson

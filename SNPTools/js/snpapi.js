@@ -32,7 +32,7 @@ const SNPApi = (function () {
     ['snpmaize_curated', 'The SNPCurate registry: one record, or the list filtered by gene, text, mark (gold, silver, white) or role.', 'id, gene, query, mark, role, limit'],
     ['snpmaize_alleles', 'Genotypes of chosen lines (or the 26 NAM founders) at chosen sites, with a favorable-allele call per line for curated sites.', 'lines or founders, sites, dataset'],
     ['snpmaize_similarity', 'Identity-by-state, genome-wide from the precomputed matrix or computed within a gene or region: one line against the panel or a subset (line, optionally lines), or all pairs among named lines (lines alone).', 'line, lines, gene, region, flank, mode, sites, top, dataset'],
-    ['snpmaize_gwas', 'The GWAS studies in GWAS Explorer; hits in a gene or region, by study or trait; a study’s top hits genome-wide.', 'gene, region, flank, study, trait, significant_only, limit'],
+    ['snpmaize_gwas', 'The GWAS studies in GWAS Explorer (published studies and GRIN traits); hits in a gene or region, by study or trait; a study’s top hits genome-wide, by its published threshold or by SimpleM, Bonferroni or FDR (GRIN traits).', 'gene, region, flank, study, trait, significant_only, threshold, alpha, limit'],
   ];
 
   /* ---- example questions (run in Claude with the MCP server added as a connector) ---- */
@@ -54,7 +54,7 @@ const SNPApi = (function () {
       'The panel-wide distribution of 1000-kernel weight and the heaviest lines, with the number of GRIN observations behind each mean and any line-QC flags.'],
     ['Published alleles', 'Does the y1 T344N allele track endosperm color in this panel?',
       'snpmaize_carriers (SC0002, trait = ENDOSPERM-COLOR)',
-      'Genotype counts by GRIN endosperm colour and allele frequency by subpopulation. A description of the panel, not an association test.'],
+      'Genotype counts by GRIN endosperm color and allele frequency by subpopulation. A description of the panel, not an association test.'],
     ['GWAS', 'Are there flowering-time GWAS hits on chr10?',
       'snpmaize_gwas (no arguments for the study list, then study = each flowering study with limit = 500, keeping hits where chr = chr10) · maizegdb_region on the MaizeGDB MCP · snpmaize_variants (gene = Zm00001eb418700 for cct1, consequence = missense / lof / splice / indel)',
       'Per-study hit counts and best hits on chr10, the genes under the main peak, and the coding variants of the candidate gene. There is no chromosome filter (regions are capped at 250 kb), so the chr10 hits are picked out of each study’s genome-wide top hits.'],
@@ -315,8 +315,9 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
         </dl>
         <div class="api-warn" style="margin-top:16px"><b>Interpreting results.</b> Damage scores and tiers are predictions
           about protein and sequence conservation, not phenotypes; a known causal change need not score as damaging.
-          Trait means by genotype describe this panel and are not association tests. The GWAS results come from their
-          own panels (NAM, for example), not from the lines here.</div>
+          Trait means by genotype describe this panel and are not association tests. The published GWAS results come from their
+          own panels (NAM RILs, for example), not from the lines here; the GRIN-trait GWAS were run on this release’s
+          MAP and WiDiv lines, and report a saddlepoint-corrected p (p_spa) rather than p.</div>
       </section>
 
       <section id="api-links" class="hp-sec">

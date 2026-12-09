@@ -415,7 +415,9 @@ def t_datasets(args, site):
                    'lines_with_traits': sum(1 for s in traits()['samples'].values() if s.get('traits'))},
         'gwas': {'studies': len(gwas_manifest()), 'populations': sorted({g.get('population') for g in gwas_manifest()}),
                  'publications': sorted({g.get('publication') for g in gwas_manifest()}),
-                 'phenotype_sources': sorted({g['phenotypeSource'] for g in gwas_manifest() if g.get('phenotypeSource')})},
+                 'phenotype_sources': sorted({g['phenotypeSource'] for g in gwas_manifest() if g.get('phenotypeSource')}),
+                 'grin_descriptors': sorted({g['grinDescriptor'] for g in gwas_manifest() if g.get('grinDescriptor')}),
+                 'thresholds': list(GWAS_THRESHOLDS)},
         'tools': ['snpmaize_datasets', 'snpmaize_lines', 'snpmaize_line', 'snpmaize_variants', 'snpmaize_gene', 'snpmaize_carriers',
                   'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_gwas'],
         'caps': CAPS,
@@ -897,19 +899,57 @@ def t_similarity(args, site):
     return out
 
 
-def gwas_hits(r, study, trait, significant, limit):
+GWAS_THRESHOLDS = ('default', 'simplem', 'bonferroni', 'fdr')
+
+
+def gwas_study_info(g):
+    """A manifest entry as the API reports it. GRIN-trait GWAS (source 'grin') were run by Maize SNPToolBox on
+    GRIN descriptors of this release's own lines; they have no published threshold (threshold_p is their default,
+    SimpleM at alpha 0.05) and their p column is p_spa, the saddlepoint-corrected P."""
+    d = {'id': g['id'], 'trait': g.get('trait'), 'category': g.get('traitCategory'), 'measure': g.get('measure'),
+         'population': g.get('population'), 'publication': g.get('publication'), 'publication_url': g.get('publicationUrl'),
+         'phenotype_source': g.get('phenotypeSource'), 'phenotype_source_url': g.get('phenotypeSourceUrl'),
+         'threshold_p': g.get('threshP'), 'threshold_method': g.get('thresholdMethod'),
+         'threshold_published': g.get('thresholdPublished', True) is not False,
+         'markers': g.get('totalMarkers'), 'effective_markers': g.get('effectiveMarkers'), 'method': g.get('gwasMethod'),
+         'p_column': 'p_spa' if g.get('pColumn') == 'p_SPA' else 'p', 'fdr': bool(g.get('fdrColumn'))}
+    if g.get('source') == 'grin':
+        d.update({'source': 'GRIN traits', 'trait_type': g.get('traitType'), 'grin_descriptor': g.get('grinDescriptor'),
+                  'coding': {'1': g.get('caseLabel'), '0': g.get('controlLabel')},
+                  'lines': {'cases': g.get('nCases'), 'controls': g.get('nControls')},
+                  'left_out': g.get('excludedValues'), 'panel_lines_in_release': True})
+    return {k: v for k, v in d.items() if v is not None}
+
+
+def gwas_hits(r, study, trait, significant, limit, threshold='default', alpha=0.05):
+    """Hits by each study's threshold: 'default' = the published one (GRIN traits: SimpleM, alpha 0.05),
+    'simplem' / 'bonferroni' = alpha over the effective / total marker count, 'fdr' = BH q <= alpha (GRIN traits
+    only; studies without q values are listed in no_fdr and skipped when significant_only is on)."""
     man = gwas_manifest()
     studies = [g for g in man if (not study or study.lower() in (g['id'].lower(), g.get('trait', '').lower()) or study.lower() in g['id'].lower())
                and (not trait or trait.lower() in (g.get('trait', '') + ' ' + g.get('traitCategory', '')).lower())]
     if not studies: raise QueryError('No GWAS study matches; call snpmaize_gwas with no arguments to list them.', 'not_found')
-    hits, by_study = [], Counter()
+    hits, by_study, applied, no_fdr = [], Counter(), {}, []
     pre = (r['chrom'][3:] + ',') if r else None
     for g in studies:
         p = os.path.join(ROOT, 'data', 'gwas', g['file'])
         if not os.path.isfile(p): continue
-        thr = float(g.get('threshP') or 0)
+        if threshold == 'default': thr = float(g.get('threshP') or 0)
+        elif threshold == 'fdr': thr = None
+        else:
+            denom = g.get('effectiveMarkers' if threshold == 'simplem' else 'totalMarkers')
+            thr = alpha / denom if denom else float(g.get('threshP') or 0)
         with open(p) as fh:
             head = fh.readline().strip().split(',')
+            pkey = 'p_spa' if len(head) > 8 and head[8] == 'p_SPA' else 'p'
+            qi = head.index('q') if 'q' in head else None
+            ni = head.index('N') if 'N' in head else None
+            if threshold == 'fdr' and qi is None:
+                no_fdr.append(g['id'])
+                if significant: continue
+            applied[g['id']] = ({'method': 'fdr', 'alpha': alpha, 'rule': 'q <= alpha'} if threshold == 'fdr' and qi is not None
+                                else {'method': (g.get('thresholdMethod') or 'published').lower() if threshold == 'default' else threshold,
+                                      'alpha': g.get('thresholdAlpha') if threshold == 'default' else alpha, 'p': thr} if thr else None)
             for line in fh:
                 if pre and not line.startswith(pre): continue
                 t = line.rstrip('\n').split(',')
@@ -918,17 +958,24 @@ def gwas_hits(r, study, trait, significant, limit):
                 if r and (bp < r['start'] or bp > r['end']): continue
                 try: pv = float(t[8])
                 except ValueError: continue
-                sig = pv <= thr if thr else None
+                qv = float(t[qi]) if qi is not None and len(t) > qi and t[qi] else None
+                if threshold == 'fdr': sig = (qv <= alpha) if qv is not None else None
+                else: sig = pv <= thr if thr else None
                 if significant and not sig: continue
                 by_study[g['id']] += 1
-                hits.append({'study': g['id'], 'trait': g.get('trait'), 'population': g.get('population'), 'chr': 'chr' + t[0], 'pos': bp, 'snp': t[1],
-                             'a1': t[3], 'a2': t[4], 'freq_a1': float(t[5]) if t[5] else None, 'beta': float(t[6]) if t[6] else None,
-                             'se': float(t[7]) if t[7] else None, 'p': pv, 'significant': sig})
-    hits.sort(key=lambda h: h['p'])
-    return {'matched': len(hits), 'by_study': dict(by_study), 'hits': hits[:limit], 'truncated': len(hits) > limit,
-            'studies': [{'id': g['id'], 'trait': g.get('trait'), 'category': g.get('traitCategory'), 'measure': g.get('measure'), 'population': g.get('population'),
-                         'publication': g.get('publication'), 'phenotype_source': g.get('phenotypeSource'),
-                         'threshold_p': g.get('threshP'), 'method': g.get('gwasMethod')} for g in studies]}
+                h = {'study': g['id'], 'trait': g.get('trait'), 'population': g.get('population'), 'chr': 'chr' + t[0], 'pos': bp, 'snp': t[1],
+                     'a1': t[3], 'a2': t[4], 'freq_a1': float(t[5]) if t[5] else None, 'beta': float(t[6]) if t[6] else None,
+                     'se': float(t[7]) if t[7] else None, pkey: pv}
+                if qv is not None: h['q'] = qv
+                if ni is not None and len(t) > ni and t[ni]: h['n'] = int(t[ni])
+                h['significant'] = sig
+                hits.append((pv, h))
+    hits.sort(key=lambda x: x[0])
+    out = {'matched': len(hits), 'by_study': dict(by_study), 'hits': [h for _, h in hits[:limit]], 'truncated': len(hits) > limit,
+           'threshold': {'choice': threshold, 'alpha': alpha if threshold != 'default' else None, 'by_study': applied},
+           'studies': [gwas_study_info(g) for g in studies]}
+    if no_fdr: out['no_fdr'] = no_fdr
+    return out
 
 
 def t_gwas(args, site):
@@ -936,22 +983,26 @@ def t_gwas(args, site):
     study = str(args.get('study') or '').strip() or None
     trait = str(args.get('trait') or '').strip() or None
     significant = str(args.get('significant_only', 'true')).lower() not in ('0', 'false', 'no')
+    threshold = arg_enum(args, 'threshold', GWAS_THRESHOLDS, 'default')
+    alpha = arg_float(args, 'alpha', 0.05)
+    if not 0 < alpha < 1: raise QueryError('alpha: between 0 and 1')
     r = region_or_gene(dict(args, flank=args.get('flank', 10000 if args.get('gene') else 0)), need=False)
     if not r and not study and not trait:
         man = gwas_manifest()
-        return {'studies': [{'id': g['id'], 'trait': g.get('trait'), 'category': g.get('traitCategory'), 'measure': g.get('measure'),
-                             'population': g.get('population'), 'publication': g.get('publication'), 'publication_url': g.get('publicationUrl'),
-                             'phenotype_source': g.get('phenotypeSource'), 'phenotype_source_url': g.get('phenotypeSourceUrl'),
-                             'threshold_p': g.get('threshP'), 'threshold_method': g.get('thresholdMethod'), 'markers': g.get('totalMarkers'),
-                             'method': g.get('gwasMethod'), 'link': (site or '') + route('snpgwas', g['id'])} for g in man],
-                'note': 'Give a gene or region (and optionally study or trait) for hits; study alone lists its top hits genome-wide.',
+        return {'studies': [dict(gwas_study_info(g), link=(site or '') + route('snpgwas', g['id'])) for g in man],
+                'note': 'Give a gene or region (and optionally study or trait) for hits; study alone lists its top hits genome-wide. '
+                        'Studies with source "GRIN traits" are GWAS run by Maize SNPToolBox on GRIN descriptors of this release\'s MAP and WiDiv lines '
+                        '(no publication yet); their p column is p_spa (saddlepoint-corrected) and they also offer threshold = fdr.',
                 'links': links_for(site, snpgwas=route('snpgwas'))}
     if r:
         check_span(r['chrom'], r['start'], r['end'], CAPS['max_span_bp'] * 8)
-    out = gwas_hits(r, study, trait, significant, limit)
+    out = gwas_hits(r, study, trait, significant, limit, threshold, alpha)
     out.update({'region': ({k: r[k] for k in ('chrom', 'start', 'end', 'label', 'gene', 'flank') if k in r} if r else None),
                 'significant_only': significant, 'returned': min(limit, out['matched']),
-                'note': 'Positions are B73 v5. Significance uses each study\'s own SimpleM threshold; the GWAS panels (NAM, MAP) are not the Maize SNPToolBox lines.',
+                'note': 'Positions are B73 v5. Significance uses each study\'s published threshold unless threshold says otherwise; GRIN-trait '
+                        'studies have none and default to SimpleM at alpha 0.05. Hits carry p (unadjusted) for the published studies and p_spa '
+                        '(saddlepoint-corrected, GCTA fastGWA-GLMM) plus q (Benjamini-Hochberg FDR) and n for the GRIN traits. The NAM '
+                        'GWAS was run on RILs, not on the lines here; the GRIN-trait GWAS were run on this release\'s MAP and WiDiv lines.',
                 'links': links_for(site, snpgwas=route('snpgwas', out['studies'][0]['id']) if len(out['studies']) == 1 else route('snpgwas'))})
     if r and r.get('gene'): out['links']['snpfunction'] = (site or '') + route('snpfunction', r['gene'])
     return out

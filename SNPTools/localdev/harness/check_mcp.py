@@ -154,7 +154,7 @@ try:
     st, res, sc = S.call('snpmaize_datasets')
     check(res.get('isError') is False and sc['ok'] is True and sc['tool'] == 'snpmaize_datasets' and sc['release']['lines'] == 933
           and sc['site_qc']['codes'] == ['NO_CARRIER', 'HET_ONLY', 'HET_EXCESS', 'HET_ELEVATED', 'PASS'] and sc['scores']['composite']['tiers']['top'] == -1.5353
-          and sc['registry']['entries'] == 76 and sc['gwas']['studies'] == 38
+          and sc['registry']['entries'] == 76 and sc['gwas']['studies'] == 42
           # 78 GRIN-side descriptors (incl. the 5 stalk BLUPs) + the published traits (build_published_traits.py)
           and [(p['citation'], p['traits']) for p in sc['traits'].get('published', [])] == [('Mural et al. 2022', 156), ('Khaipho-Burch et al. 2023', 211)]
           and sc['traits']['descriptors'] == 78 + 156 + 211 and sc['caps']['max_span_bp'] == 250000,
@@ -186,7 +186,17 @@ try:
     st, res, sc = S.call('snpmaize_curated', {'gene': 'tga1'})
     check(sc.get('ok') and sc['matched'] >= 1 and all(e['gene'] == 'Zm00001eb175150' for e in sc['entries']), f"curated by symbol: {sc.get('matched')} tga1 entries")
     st, res, sc = S.call('snpmaize_gwas')
-    check(sc.get('ok') and len(sc['studies']) == 38 and sc['studies'][0]['link'].endswith('#snpgwas/' + sc['studies'][0]['id']), 'gwas with no arguments: the 38 studies with permalinks')
+    check(sc.get('ok') and len(sc['studies']) == 42 and sc['studies'][0]['link'].endswith('#snpgwas/' + sc['studies'][0]['id']), 'gwas with no arguments: the 42 studies (38 NAM + 4 GRIN traits) with permalinks')
+    grin = [s for s in sc.get('studies', []) if s.get('source') == 'GRIN traits']
+    check(len(grin) == 4 and all(s['p_column'] == 'p_spa' and s['fdr'] and not s['threshold_published'] for s in grin)
+          and {s['population'] for s in grin} == {'MAP', 'WiDiv'}, 'gwas: 4 GRIN-trait studies (MAP, WiDiv), p_spa, FDR, no published threshold')
+    st, res, sc = S.call('snpmaize_gwas', {'study': 'grin2026_map_kernel_yellow', 'limit': 3})
+    check(sc.get('ok') and sc['matched'] == 225 and all('p_spa' in h and 'p' not in h and 'q' in h and h['n'] > 0 for h in sc['hits']),
+          f"gwas GRIN kernel color (MAP), default SimpleM: {sc.get('matched')} = 225 hits, p_spa/q/n")
+    st, res, sc = S.call('snpmaize_gwas', {'study': 'grin2026_widiv_cob_red', 'threshold': 'fdr', 'alpha': 0.05, 'limit': 1})
+    check(sc.get('ok') and sc['matched'] == 7814, f"gwas GRIN cob color (WiDiv), FDR 0.05: {sc.get('matched')} = 7814 hits (fdr_summary n_FDR05)")
+    st, res, sc = S.call('snpmaize_gwas', {'study': 'tibbscortes2024_nam_dta_intcp', 'threshold': 'fdr', 'limit': 1})
+    check(sc.get('ok') and sc['matched'] == 0 and sc.get('no_fdr') == ['tibbscortes2024_nam_dta_intcp'], 'gwas: fdr on a study without q values is listed in no_fdr')
     st, res, sc = S.call('snpmaize_gwas', {'study': 'tibbscortes2024_nam_dta_intcp', 'limit': 3})
     ps = [h['p'] for h in sc.get('hits', [])]
     check(sc.get('ok') and len(ps) == 3 and ps == sorted(ps) and all(h['significant'] for h in sc['hits']) and sc['truncated'] and sc['matched'] > 3,
