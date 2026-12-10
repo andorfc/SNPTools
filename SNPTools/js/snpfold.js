@@ -7,7 +7,7 @@
  *    2. an interactive 3D viewer (3Dmol.js, loaded on demand) colorable by
  *       confidence / domain / variant impact, with variant residues marked;
  *    3. a per-variant structural-context readout that interprets each change
- *       (domain, local confidence, secondary structure, predicted ΔΔG).
+ *       (domain, local confidence, secondary structure, InterProScan sites, predicted disorder and ANCHOR2 binding).
  *
  *  Structure data + PDB come from structure-<gene>.js via Data.structureFor()
  *  / Data.pdbFor(); variants from Data.geneFunction()'s foldVariants (one
