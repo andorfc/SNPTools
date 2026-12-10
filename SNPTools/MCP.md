@@ -13,10 +13,10 @@ Endpoint: `https://<host>/mcp.php` (Streamable HTTP, stateless, no authenticatio
 POST; `GET` answers a short plain-text page, or 405 when it asks for `text/event-stream`, since the server
 opens no event stream; `OPTIONS` answers CORS).
 
-    claude mcp add --transport http snpmaize https://snpmaize.maizegdb.org/mcp.php
+    claude mcp add --transport http snpmaize https://snptoolbox.maizegdb.org/maize/mcp.php
     claude mcp add --transport http maizegdb https://beta.maizegdb.org/mcp
 
-    curl -s -X POST -H 'Content-Type: application/json' https://snpmaize.maizegdb.org/mcp.php \
+    curl -s -X POST -H 'Content-Type: application/json' https://snptoolbox.maizegdb.org/maize/mcp.php \
          -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 
 Protocol versions 2025-06-18, 2025-03-26 and 2024-11-05 are accepted; `initialize`, `ping`,

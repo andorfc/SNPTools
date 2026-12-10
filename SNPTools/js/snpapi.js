@@ -13,7 +13,7 @@
  * ===================================================================== */
 const SNPApi = (function () {
 
-  const SITE = 'https://snpmaize.maizegdb.org/';
+  const SITE = 'https://snptoolbox.maizegdb.org/maize/';
   const API_URL = SITE + 'mcp.php';
   const MAIZEGDB_API = 'https://beta.maizegdb.org/api';
   const MAIZEGDB_MCP = 'https://beta.maizegdb.org/mcp';
