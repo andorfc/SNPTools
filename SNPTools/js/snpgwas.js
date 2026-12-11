@@ -1,6 +1,6 @@
 /* =====================================================================
- *  snpgwas.js — GWAS Explorer (Manhattan plot) as a native SNPTools panel.
- *  Registers 'snpgwas'. Loads AFTER core.js + data.js (needs SNPTools, S,
+ *  snpgwas.js — GWAS Explorer (Manhattan plot) as a native SNPToolBox panel.
+ *  Registers 'snpgwas'. Loads AFTER core.js + data.js (needs SNPToolBox, S,
  *  go(), and Data.chromLengths() for shared genome geometry).
  *
  *  Multi-dataset model: data/gwas/manifest.json lists every available
@@ -163,11 +163,30 @@
    *  switches to a custom value.                                       *
    * ------------------------------------------------------------------ */
   let threshSource = 'published'; // 'published' | 'custom'
-  let threshMethod = 'simplem';   // 'simplem' | 'bonferroni' (only matters when threshSource==='custom')
+  let threshMethod = 'simplem';   // 'simplem' | 'bonferroni' | 'fdr' (only matters when threshSource==='custom')
   let threshAlpha = 0.05;
   let ACTIVE_THRESH_P = 0;
   let ACTIVE_THRESH_NEGLOG = 0;
+  let ACTIVE_THRESH_INFO = {};    // the computeThresholdFor() result behind the two values above
   let ACTIVE_TOTAL_SIG = 0;
+
+  const METHOD_LABEL = { simplem: 'SimpleM', bonferroni: 'Bonferroni', fdr: 'FDR' };
+
+  /* GRIN-trait GWAS (SNPToolBox's own runs on GRIN descriptors) have no
+     published threshold: the manifest marks them thresholdPublished:false,
+     stores their default (SimpleM, α=0.05) as threshP, and the threshold bar
+     offers the methods directly instead of Published vs Custom. */
+  function hasPublishedThreshold(e) { return !!e && e.thresholdPublished !== false; }
+  function isGrinEntry(e) { return !!e && e.source === 'grin'; }
+  function setDefaultThreshold(e) {
+    threshSource = hasPublishedThreshold(e) ? 'published' : 'custom';
+    threshMethod = 'simplem'; threshAlpha = 0.05;
+  }
+  /* The p column is "p" (unadjusted) in the published studies and "p_SPA"
+     (fastGWA-GLMM's saddlepoint-corrected P) in the GRIN-trait GWAS; the
+     ninth CSV column's header says which. */
+  function pLabel(data) { return data && data.pName === 'p_SPA' ? 'P (SPA)' : 'P'; }
+  function pSym(data) { return data && data.pName === 'p_SPA' ? 'p<sub>SPA</sub>' : 'p'; }
 
   /* ------------------------------------------------------------------ *
    *  BULK EXPORT DIALOG STATE — entirely independent of the live plot's *
@@ -188,10 +207,25 @@
      with no dependency on which dataset happens to be active right now —
      reused by the live plot (against activeEntry) and by bulk export
      (against any candidate entry, cached or not). */
-  function computeThresholdFor(entry, source, method, alpha) {
+  /* FDR needs the dataset's q column (Benjamini-Hochberg over every marker
+     tested, so it is valid for the rows kept): the threshold is the largest
+     P whose q <= α. `data` defaults to the cached parse of the entry; without
+     one (or without a q column) the result is {unavailable:true}. none: no
+     marker reaches it. beyondFloor: α reaches past the file's largest q, so
+     markers that were never exported (P > 0.001) would pass too. */
+  function computeThresholdFor(entry, source, method, alpha, data) {
     let p;
     if (source === 'published') {
       p = entry.threshP;
+    } else if (method === 'fdr') {
+      data = data || datasetCache.get(entry.id);
+      if (!data || !data.qOf) return { p: NaN, negLog: Infinity, unavailable: true };
+      let best = 0;
+      for (let i = 0; i < data.n; i++) if (data.qOf[i] <= alpha && data.pOf[i] > best) best = data.pOf[i];
+      if (!(best > 0)) return { p: 0, negLog: Infinity, none: true };
+      /* fround: the same float32 rounding as DATA.negLogP, so the marker that
+         sets the threshold compares equal to it and counts as significant */
+      return { p: best, negLog: Math.fround(-Math.log10(best)), beyondFloor: alpha >= data.maxQ };
     } else {
       const denom = method === 'bonferroni' ? entry.totalMarkers : entry.effectiveMarkers;
       p = denom ? (alpha / denom) : entry.threshP;
@@ -203,15 +237,29 @@
      to — a looser choice would otherwise silently return every row in
      the file, falsely implying completeness for a cutoff that was never
      actually applied upstream. */
-  function clampedThreshold(entry, source, method, alpha) {
-    const t = computeThresholdFor(entry, source, method, alpha);
-    const clamped = t.negLog < FLOOR_NEGLOG;
-    return { negLog: clamped ? FLOOR_NEGLOG : t.negLog, clamped: clamped };
+  function clampedThreshold(entry, source, method, alpha, data) {
+    const t = computeThresholdFor(entry, source, method, alpha, data);
+    if (t.unavailable) return { unavailable: true };
+    const clamped = !!t.beyondFloor || t.negLog < FLOOR_NEGLOG;
+    return { negLog: clamped ? FLOOR_NEGLOG : t.negLog, clamped: clamped, t: t };
+  }
+
+  /* Plain-text description of a threshold, for CSV provenance lines. */
+  function threshPlainText(entry, data, source, method, alpha, t) {
+    const pn = (data && data.pName) || 'p';
+    const name = source === 'published'
+      ? (entry.thresholdMethod || 'SimpleM') + ', alpha=' + entry.thresholdAlpha + (hasPublishedThreshold(entry) ? ' (published)' : ' (default)')
+      : METHOD_LABEL[method] + ', alpha=' + alpha;
+    if (t.none) return name + ': no marker reaches it';
+    return name + ' (' + pn + ' <= ' + formatPValue(t.p) + (method === 'fdr' && source !== 'published' ? ', i.e. q <= ' + alpha : '') + ')' +
+      (t.beyondFloor || t.negLog < FLOOR_NEGLOG ? '; capped at the files\' ' + pn + ' <= 0.001 floor' : '');
   }
 
   function recomputeThreshold() {
     if (!DATA || !activeEntry) return;
-    const t = computeThresholdFor(activeEntry, threshSource, threshMethod, threshAlpha);
+    if (threshMethod === 'fdr' && !DATA.qOf) threshMethod = 'simplem';
+    const t = computeThresholdFor(activeEntry, threshSource, threshMethod, threshAlpha, DATA);
+    ACTIVE_THRESH_INFO = t;
     ACTIVE_THRESH_P = t.p;
     ACTIVE_THRESH_NEGLOG = t.negLog;
     let n = 0;
@@ -236,12 +284,14 @@
     if (datasetCache.has(entry.id)) {
       DATA = datasetCache.get(entry.id);
       view = { x0: 0, x1: ensureGeometry().TOTAL_CUM };
-      threshSource = 'published'; threshMethod = 'simplem'; threshAlpha = 0.05;
+      setDefaultThreshold(entry);
+      ensureGwasSamples(entry);
       recomputeThreshold();
       rerenderIfActive();
       return;
     }
     datasetPromiseId = entry.id;
+    ensureGwasSamples(entry);
     fetch(CFG.dataBase + entry.file).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status + ' fetching ' + entry.file);
       return r.text();
@@ -252,7 +302,7 @@
       if (activeEntry && activeEntry.id === entry.id) {
         DATA = parsed;
         view = { x0: 0, x1: GEOM.TOTAL_CUM };
-        threshSource = 'published'; threshMethod = 'simplem'; threshAlpha = 0.05;
+        setDefaultThreshold(entry);
         recomputeThreshold();
       }
       rerenderIfActive();
@@ -264,15 +314,23 @@
 
   function rerenderIfActive() { if (S.tool === 'snpgwas') render(document.getElementById('page')); }
 
+  /* Columns: Chr,SNP,bp,A1,A2,Freq,b,se,<p> — the ninth is "p" (unadjusted)
+     or "p_SPA" (saddlepoint-corrected; GRIN-trait GWAS), and any further
+     columns are optional extras found by name: N (lines tested at the
+     marker) and q (Benjamini-Hochberg FDR over all markers tested). */
   function parseCsv(raw) {
     const lines = raw.replace(/\r/g, '').trim().split('\n');
-    lines.shift(); // header: Chr,SNP,bp,A1,A2,Freq,b,se,p
+    const header = lines.shift().split(',');
     const n = lines.length;
+    const nCol = header.indexOf('N'), qCol = header.indexOf('q');
 
     const chrOf = new Uint8Array(n);
     const bpOf = new Uint32Array(n);
     const negLogP = new Float32Array(n);
+    const pOf = new Float64Array(n);
+    const qOf = qCol >= 0 ? new Float64Array(n) : null;
     const fields = new Array(n);
+    let maxQ = 0;
 
     for (let i = 0; i < n; i++) {
       const f = lines[i].split(',');
@@ -280,7 +338,9 @@
       chrOf[i] = parseInt(f[0], 10);
       bpOf[i] = parseInt(f[2], 10);
       const p = parseFloat(f[8]);
+      pOf[i] = p;
       negLogP[i] = p > 0 ? -Math.log10(p) : 99;
+      if (qOf) { qOf[i] = parseFloat(f[qCol]); if (qOf[i] > maxQ) maxQ = qOf[i]; }
     }
 
     const CHR_COUNT = CFG.chrCount;
@@ -299,7 +359,25 @@
     return {
       n: n, chrOf: chrOf, bpOf: bpOf, negLogP: negLogP, fields: fields,
       chrStart: chrStart, chrEnd: chrEnd, Y_MAX: Y_MAX,
+      header: header, pName: header[8] || 'p', nCol: nCol, qCol: qCol, pOf: pOf, qOf: qOf, maxQ: maxQ,
     };
+  }
+
+  /* The lines each GRIN-trait GWAS was run on (cases and controls, as
+     release sample ids), from the manifest entry's samplesFile; fetched
+     once, used by the Send to SNPVersity hand-off. */
+  const GWAS_SAMPLES = {};   // samplesFile -> parsed JSON (or {} on failure)
+  function ensureGwasSamples(entry) {
+    const f = entry && entry.samplesFile;
+    if (!f || GWAS_SAMPLES[f]) return;
+    GWAS_SAMPLES[f] = 'loading';
+    fetch(CFG.dataBase + f).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { GWAS_SAMPLES[f] = j || {}; }, function () { GWAS_SAMPLES[f] = {}; });
+  }
+  function gwasLineIds(entry) {
+    const s = entry && entry.samplesFile ? GWAS_SAMPLES[entry.samplesFile] : null;
+    const g = s && s !== 'loading' ? s[entry.id] : null;
+    return g ? (g.cases || []).concat(g.controls || []) : null;
   }
 
   /* Side-effect-free fetch+parse+cache for any manifest entry — unlike
@@ -349,6 +427,7 @@
   function fmtBp(bp) { return Math.round(bp).toLocaleString('en-US'); }
   function fmtMb(bp) { return (bp / 1e6).toFixed(2) + ' Mb'; }
   function fmtP(pStr) { const v = parseFloat(pStr); return isFinite(v) ? v.toExponential(2) : pStr; }
+  function fmtQ(qStr) { const v = parseFloat(qStr); return !isFinite(v) ? qStr : v < 0.001 ? v.toExponential(2) : v.toPrecision(3); }
   function escAttr(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -392,12 +471,21 @@
     { key: 'freq',    label: 'Freq',     get: function (idx) { return parseFloat(DATA.fields[idx][5]); },                  type: 'num' },
     { key: 'beta',    label: 'Beta',     get: function (idx) { return parseFloat(DATA.fields[idx][6]); },                  type: 'num' },
     { key: 'se',      label: 'SE',       get: function (idx) { return parseFloat(DATA.fields[idx][7]); },                  type: 'num' },
-    { key: 'p',       label: 'P',        get: function (idx) { return parseFloat(DATA.fields[idx][8]); },                  type: 'num' },
+    { key: 'p',       label: 'P',        get: function (idx) { return DATA.pOf[idx]; },                                    type: 'num' },
     { key: 'neglogp', label: '−log₁₀P',  get: function (idx) { return DATA.negLogP[idx]; },                                type: 'num' },
+    { key: 'n',       label: 'N',        get: function (idx) { return parseInt(DATA.fields[idx][DATA.nCol], 10); },         type: 'num', needs: 'nCol' },
+    { key: 'q',       label: 'FDR q',    get: function (idx) { return DATA.qOf[idx]; },                                    type: 'num', needs: 'qCol' },
   ];
+  /* The columns the loaded dataset has: N and q only when its file carries
+     them, and the P column named after the file's (P or P (SPA)). */
+  function sortCols() {
+    return SORT_COLS.filter(function (c) { return !c.needs || (DATA && DATA[c.needs] >= 0); }).map(function (c) {
+      return c.key === 'p' ? Object.assign({}, c, { label: pLabel(DATA) }) : c;
+    });
+  }
 
   function sortedIndices(list, key, dir) {
-    const col = SORT_COLS.filter(function (c) { return c.key === key; })[0];
+    const col = sortCols().filter(function (c) { return c.key === key; })[0];
     if (!col) return list;
     const mul = dir === 'desc' ? -1 : 1;
     return list.slice().sort(function (a, b) {
@@ -407,7 +495,7 @@
   }
 
   function tableHeadHTML() {
-    return '<tr>' + SORT_COLS.map(function (c) {
+    return '<tr>' + sortCols().map(function (c) {
       const active = sortCol === c.key;
       const arrow = active ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
       return '<th class="gwx-sortable' + (active ? ' sorted' : '') + '" data-sort="' + c.key + '">' + c.label + arrow + '</th>';
@@ -595,9 +683,10 @@
     const pubNegLog = publishedThreshNegLog();
     const activeLabel = threshSource === 'published'
       ? ((activeEntry.thresholdMethod || 'Published') + ' threshold (−log₁₀P > ' + ACTIVE_THRESH_NEGLOG.toFixed(2) + ', α=' + activeEntry.thresholdAlpha + ')')
-      : ((threshMethod === 'bonferroni' ? 'Bonferroni' : 'SimpleM') + ' threshold (−log₁₀P > ' + ACTIVE_THRESH_NEGLOG.toFixed(2) + ', α=' + threshAlpha + ')');
+      : (METHOD_LABEL[threshMethod] + ' threshold (−log₁₀P > ' + ACTIVE_THRESH_NEGLOG.toFixed(2) + ', α=' + threshAlpha + ')');
     drawThreshLine(ACTIVE_THRESH_NEGLOG, activeLabel, col.muted, [5, 4]);
-    if (Math.abs(ACTIVE_THRESH_NEGLOG - pubNegLog) > 1e-6) {
+    /* the published line stays up for comparison; GRIN-trait GWAS have none */
+    if (hasPublishedThreshold(activeEntry) && Math.abs(ACTIVE_THRESH_NEGLOG - pubNegLog) > 1e-6) {
       drawThreshLine(pubNegLog, (activeEntry.thresholdMethod || 'Published') + ' threshold (−log₁₀P > ' + pubNegLog.toFixed(2) + ', α=' + activeEntry.thresholdAlpha + ')', col.selectBorder, [2, 3]);
     }
 
@@ -902,11 +991,13 @@
     const wrapRect = DOM.plotCanvas.parentElement.getBoundingClientRect();
     DOM.tooltip.innerHTML =
       '<div class="coord">Chr' + f[0] + ':' + fmtBp(parseInt(f[2], 10)) + '</div>' +
-      '<div class="snp">' + f[1] + '</div>' +
-      '<div class="row"><span>Alleles</span><b>' + f[3] + '/' + f[4] + '</b></div>' +
-      '<div class="row"><span>Freq</span><b>' + f[5] + '</b></div>' +
-      '<div class="row"><span>Beta ± SE</span><b>' + f[6] + ' ± ' + f[7] + '</b></div>' +
-      '<div class="row"><span>P</span><b>' + fmtP(f[8]) + '</b></div>' +
+      '<div class="snp">' + escAttr(f[1]) + '</div>' +
+      '<div class="row"><span>Alleles</span><b>' + escAttr(f[3]) + '/' + escAttr(f[4]) + '</b></div>' +
+      '<div class="row"><span>Freq</span><b>' + escAttr(f[5]) + '</b></div>' +
+      '<div class="row"><span>Beta ± SE</span><b>' + escAttr(f[6]) + ' ± ' + escAttr(f[7]) + '</b></div>' +
+      '<div class="row"><span>' + pLabel(DATA) + '</span><b>' + fmtP(f[8]) + '</b></div>' +
+      (DATA.qOf ? '<div class="row"><span>FDR q</span><b>' + fmtQ(f[DATA.qCol]) + '</b></div>' : '') +
+      (DATA.nCol >= 0 ? '<div class="row"><span>N</span><b>' + escAttr(f[DATA.nCol]) + '</b></div>' : '') +
       (isSig ? '<span class="gwx-sig-badge">significant</span>' : '');
     let left = clientX - wrapRect.left + 14;
     const top = clientY - wrapRect.top + 14;
@@ -951,7 +1042,7 @@
     const f = DATA.fields[Math.floor(DATA.n / 2)];
     const chr = f[0], bp = parseInt(f[2], 10);
     const lo = Math.max(0, bp - 5000), hi = bp + 5000;
-    return ' Try a SNP like ' + f[1] + ', or a region like chr' + chr + ':' + lo + '..' + hi + '.';
+    return ' Try a SNP like ' + escAttr(f[1]) + ', or a region like chr' + escAttr(chr) + ':' + lo + '..' + hi + '.';
   }
 
   let searchStatusTimer = null;
@@ -1102,15 +1193,17 @@
         const idx = list[k], f = DATA.fields[idx];
         const isSig = DATA.negLogP[idx] >= ACTIVE_THRESH_NEGLOG;
         rowsHtml += '<tr class="' + (isSig ? 'sig' : '') + '">' +
-          '<td class="snpid">' + f[1] + '</td>' +
-          '<td>' + f[0] + '</td>' +
+          '<td class="snpid">' + escAttr(f[1]) + '</td>' +
+          '<td>' + escAttr(f[0]) + '</td>' +
           '<td>' + fmtBp(parseInt(f[2], 10)) + '</td>' +
-          '<td>' + f[3] + '/' + f[4] + '</td>' +
-          '<td>' + f[5] + '</td>' +
-          '<td>' + f[6] + '</td>' +
-          '<td>' + f[7] + '</td>' +
+          '<td>' + escAttr(f[3]) + '/' + escAttr(f[4]) + '</td>' +
+          '<td>' + escAttr(f[5]) + '</td>' +
+          '<td>' + escAttr(f[6]) + '</td>' +
+          '<td>' + escAttr(f[7]) + '</td>' +
           '<td>' + fmtP(f[8]) + '</td>' +
           '<td>' + DATA.negLogP[idx].toFixed(2) + '</td>' +
+          (DATA.nCol >= 0 ? '<td>' + escAttr(f[DATA.nCol]) + '</td>' : '') +
+          (DATA.qOf ? '<td>' + fmtQ(f[DATA.qCol]) + '</td>' : '') +
           '</tr>';
       }
       DOM.tableBody.innerHTML = rowsHtml;
@@ -1130,8 +1223,8 @@
    *  accessions each gated by their own checkbox so either or both can  *
    *  go together. A region has no meaning across chromosomes in         *
    *  SNPVersity's single-S.chr model (checkbox disabled off a multi-    *
-   *  chromosome selection); accessions are only offered for NAM         *
-   *  datasets, for now. The shared Handoff "Replace current selection"  *
+   *  chromosome selection); accessions are offered for NAM datasets    *
+   *  (the founders) and GRIN-trait GWAS (the GWAS's own lines). The shared Handoff "Replace current selection"  *
    *  control only ever governs the accession half — a region-only send  *
    *  always adds, since there is no accession list to offer or replace  *
    *  with in that case.                                                 *
@@ -1143,43 +1236,181 @@
     return (typeof Data !== 'undefined' && Data.datasets && Data.datasets()[0]) ? Data.datasets()[0].id : '';
   }
 
-  function namAccessionInfo() {
-    if (typeof Data === 'undefined' || !Data.datasets || !Data.projectsFor || !Data.accessionsFor) return null;
-    const ds = defaultVersityDatasetId();
+  /* VCF set chosen in the hand-off popup. Defaults to SNPVersity's first
+     dataset, which is what this hand-off always used. */
+  let sendDatasetId = null;
+  function chosenVersityDatasetId() { return sendDatasetId || defaultVersityDatasetId(); }
+
+  /* The NAM parents: B73 plus the 25 founders. The GWAS results were computed
+     on the NAM RILs, so these are the lines whose genotypes a GWAS region is
+     read against. */
+  const NAM_LINES = ['B73', 'B97', 'CML52', 'CML69', 'CML103', 'CML228', 'CML247', 'CML277', 'CML322',
+    'CML333', 'Hp301', 'Il14H', 'Ki3', 'Ki11', 'Ky21', 'M37W', 'M162W', 'Mo18W', 'MS71', 'NC350', 'NC358',
+    'Oh7B', 'Oh43', 'P39', 'Tx303', 'Tzi8'];
+  const GRIN_FAMILY = 'zmgrin2026';
+  const normName = function (v) { return String(v == null ? '' : v).toUpperCase().replace(/^ZMG[:_]/, '').replace(/[^A-Z0-9]/g, ''); };
+
+  function familyOfDs(ds) { return (typeof Data !== 'undefined' && Data.familyOf) ? Data.familyOf(ds) : null; }
+
+  /* Datasets offered in the popup: the default one (unchanged behaviour),
+     any other dataset of the same family (e.g. MaizeGDB 2026 HQ/HC), and the
+     GRIN-linked 2026 release, when those are listed in Data.datasets(). */
+  function versityDatasetChoices() {
+    if (typeof Data === 'undefined' || !Data.datasets) return [];
+    const list = Data.datasets() || [];
+    const def = defaultVersityDatasetId();
+    const defFam = familyOfDs(def);
+    return list.filter(function (d) { return d.id === def || d.family === defFam || d.family === GRIN_FAMILY; });
+  }
+
+  /* Other names the same NAM line carries in some catalogue (normalised on
+     match). B73 is the reference and recurrent parent; its runs in the
+     MaizeGDB 2026 reference project have founder 'B73' but no namFounder tag,
+     and in the GRIN-linked release it is ZmG_B73 / PI 550473. */
+  const NAM_ALIASES = { B73: ['B73_RefGen', 'B73 RefGen_v5', 'PI 550473', 'ZmG:B73'] };
+  const NAM_PROJECT_RE = /nested association mapping|Zm-B73-REFERENCE-NAM|\bNAM founders\b/i;
+
+  /* NAM lines of the GWAS in one VCF set, derived from that set's own sample
+     list (Data.accessionsFor): for each of B73 + the 25 founders, every sample
+     whose namFounder / founder / genotypeId / name / VCF name / GRIN accession
+     matches the line name or an alias. Samples in a NAM project (the B73
+     reference + NAM founder bioprojects, or the release's "NAM founders + B73"
+     project) are preferred; other projects are used only for a line that has
+     no sample in a NAM project. Lines with no sample at all are returned in
+     `missing` so the popup and SNPVersity's banner name them. */
+  function namLineInfo(ds) {
     if (!ds) return null;
-    const projects = Data.projectsFor(ds) || [];
-    const wantProjIds = projects
-      .filter(function (p) { return NAM_FOUNDER_PROJECT_RE.test(p.title) || NAM_REFERENCE_PROJECT_RE.test(p.title); })
-      .map(function (p) { return p.id; });
-    if (!wantProjIds.length) return null;
-    const ids = (Data.accessionsFor(ds) || [])
-      .filter(function (a) { return wantProjIds.indexOf(a.proj) !== -1; })
-      .map(function (a) { return a.id; });
+    const namProj = new Set((Data.projectsFor(ds) || []).filter(function (p) { return NAM_PROJECT_RE.test(p.title || ''); })
+      .map(function (p) { return p.id; }));
+    const byKey = new Map();   // normalised name -> {rank, ids}
+    const add = function (key, a, rank) {
+      const k = normName(key); if (!k) return;
+      const cur = byKey.get(k);
+      if (!cur || rank < cur.rank) byKey.set(k, {rank: rank, ids: [a.id]});
+      else if (rank === cur.rank && cur.ids.indexOf(a.id) < 0) cur.ids.push(a.id);
+    };
+    (Data.accessionsFor(ds) || []).forEach(function (a) {
+      const base = (namProj.has(a.proj) || a.namFounder) ? 0 : 10;   // NAM project first
+      add(a.namFounder, a, base); add(a.founder, a, base + 1); add(a.genotypeId, a, base + 1);
+      add(a.strain, a, base + 2); add(a.run, a, base + 3); add(a.grin, a, base + 4);
+    });
+    const mapped = [], missing = [], ids = [];
+    NAM_LINES.forEach(function (n) {
+      let hit = null;
+      [n].concat(NAM_ALIASES[n] || []).forEach(function (k) {
+        const h = byKey.get(normName(k));
+        if (h && (!hit || h.rank < hit.rank)) hit = h;
+      });
+      if (hit) { mapped.push({name: n, ids: hit.ids.slice()}); hit.ids.forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); }); }
+      else missing.push(n);
+    });
     if (!ids.length) return null;
-    return { dataset: ds, ids: ids };
+    return { dataset: ds, ids: ids, names: NAM_LINES.slice(), mapped: mapped, missing: missing,
+             translated: familyOfDs(ds) === GRIN_FAMILY };
+  }
+
+  function namAccessionInfo(dsArg) {
+    if (typeof Data === 'undefined' || !Data.datasets || !Data.projectsFor || !Data.accessionsFor) return null;
+    return namLineInfo(dsArg || chosenVersityDatasetId());
+  }
+
+  /* GRIN-trait GWAS were run on lines of the GRIN-linked release itself, so
+     their accessions are exactly the GWAS's lines (cases and controls
+     together; SNPVersity takes one list), offered only for a VCF set of that
+     release. ids: the lines found in the set; total: the GWAS's lines. */
+  function grinLineInfo(ds) {
+    if (!ds || familyOfDs(ds) !== GRIN_FAMILY || typeof Data === 'undefined' || !Data.accessionsFor) return null;
+    const all = gwasLineIds(activeEntry);
+    if (!all || !all.length) return null;
+    const have = new Set((Data.accessionsFor(ds) || []).map(function (a) { return a.id; }));
+    const ids = all.filter(function (id) { return have.has(id); });
+    if (!ids.length) return null;
+    return { dataset: ds, ids: ids, total: all.length, missing: all.length - ids.length };
+  }
+  function entryOffersAccessions(e) { return !!e && (e.population === 'NAM' || !!e.samplesFile); }
+  function accessionInfo(ds) {
+    if (!activeEntry) return null;
+    if (activeEntry.samplesFile) return grinLineInfo(ds || chosenVersityDatasetId());
+    return activeEntry.population === 'NAM' ? namAccessionInfo(ds) : null;
   }
 
   function regionSendable() { return !!currentRegion && currentRegion.chrsTouched.length === 1; }
-  function accessionsOfferable() { return !!activeEntry && activeEntry.population === 'NAM' && !!namAccessionInfo(); }
+  function accessionsOfferable() { return entryOffersAccessions(activeEntry) && !!accessionInfo(); }
 
   /* "Send to SNPVersity" opens a small popup with three independent
      checkboxes: region, accessions-replace, accessions-add. The two
      accession checkboxes are mutually exclusive (checking one unchecks
      the other) since they're two mutually-exclusive merge modes of the
      same action, not two different things to send. */
+  function datasetOptionsHTML() {
+    const cur = chosenVersityDatasetId();
+    const grin = !!(activeEntry && activeEntry.samplesFile);
+    return versityDatasetChoices().map(function (d) {
+      const info = accessionInfo(d.id);
+      const cnt = grin
+        ? (info ? ' — ' + info.ids.length + '/' + info.total + ' GWAS lines' : ' — no GWAS lines')
+        : (info ? ' — ' + info.mapped.length + '/' + info.names.length + ' NAM lines' : ' — no NAM lines');
+      return '<option value="' + escAttr(d.id) + '"' + (d.id === cur ? ' selected' : '') + '>' +
+        escAttr(d.name + (d.sub ? ' · ' + d.sub : '')) + (d.family === GRIN_FAMILY ? ' (' + escAttr(d.id) + ')' : '') + escAttr(cnt) + '</option>';
+    }).join('');
+  }
+  /* Below the accession checkboxes: what "the NAM accessions" means for the
+     chosen VCF set, including any NAM line that has no sample in it. */
+  function renderSendMap() {
+    if (!DOM.sendMap) return;
+    if (activeEntry && activeEntry.samplesFile) {
+      const gi = accessionInfo();
+      const e = activeEntry;
+      DOM.sendMap.innerHTML = !gi
+        ? '<span class="gwx-ho-miss">' + (gwasLineIds(e) ? 'This GWAS\'s lines are in the GRIN-linked 2026 release; choose one of its VCF sets above.' : 'The list of this GWAS\'s lines could not be loaded.') + '</span>'
+        : 'The <b>' + gi.ids.length.toLocaleString() + '</b> ' + escAttr(e.population) + ' lines this GWAS was run on (' +
+          (e.nCases != null ? e.nCases + ' ' + escAttr(e.caseLabel) + ', ' + e.nControls + ' ' + escAttr(e.controlLabel) : 'cases and controls') + '), as one selection' +
+          (gi.missing ? '<br><span class="gwx-ho-miss">Not in this set: <b>' + gi.missing + '</b> line' + (gi.missing === 1 ? '' : 's') + '</span>' : '.');
+      return;
+    }
+    const info = (activeEntry && activeEntry.population === 'NAM') ? namAccessionInfo() : null;
+    if (!info) { DOM.sendMap.innerHTML = activeEntry && activeEntry.population === 'NAM' ? '<span class="gwx-ho-miss">No NAM line has a sample in this set.</span>' : ''; return; }
+    const b73 = info.mapped.filter(function (m) { return m.name === 'B73'; })[0];
+    let h = '<b>' + info.mapped.length + ' of ' + info.names.length + '</b> NAM lines (B73 + 25 founders) are in this set → ' +
+      info.ids.length + ' sample' + (info.ids.length === 1 ? '' : 's') + (info.translated ? ' (ZmG_*)' : ' (all runs)') +
+      (b73 ? '; B73 = ' + b73.ids.length + ' sample' + (b73.ids.length === 1 ? '' : 's') : '') + '.';
+    if (info.missing.length) h += '<br><span class="gwx-ho-miss">Not available in this set: <b>' + info.missing.map(escAttr).join(', ') + '</b></span>';
+    DOM.sendMap.innerHTML = h;
+  }
+  function onSendDatasetChange() {
+    sendDatasetId = DOM.sendDatasetSel ? DOM.sendDatasetSel.value : null;
+    const canAcc = accessionsOfferable();
+    [DOM.sendAccReplaceChk, DOM.sendAccAddChk].forEach(function (c) { if (c) { c.disabled = !canAcc; if (!canAcc) c.checked = false; } });
+    if (canAcc && DOM.sendAccReplaceChk && DOM.sendAccAddChk && !DOM.sendAccAddChk.checked) DOM.sendAccReplaceChk.checked = true;
+    renderSendMap();
+    updateSendPopupState();
+  }
+
   function openSendPopup() {
     if (!DOM.sendPopup) return;
+    /* a GRIN-trait GWAS's lines only exist in the GRIN-linked release: start on its set */
+    if (activeEntry && activeEntry.samplesFile && familyOfDs(chosenVersityDatasetId()) !== GRIN_FAMILY) {
+      const g = versityDatasetChoices().filter(function (d) { return d.family === GRIN_FAMILY; })[0];
+      if (g) sendDatasetId = g.id;
+    }
+    if (DOM.sendDatasetSel) {
+      DOM.sendDatasetSel.innerHTML = datasetOptionsHTML();
+      if (DOM.sendDatasetRow) DOM.sendDatasetRow.style.display = versityDatasetChoices().length > 1 ? '' : 'none';
+    }
     const canRegion = regionSendable();
     const canAcc = accessionsOfferable();
 
     if (DOM.sendRegionChk) { DOM.sendRegionChk.disabled = !canRegion; DOM.sendRegionChk.checked = canRegion; }
-    if (DOM.sendAccReplaceChk) { DOM.sendAccReplaceChk.disabled = !canAcc; DOM.sendAccReplaceChk.checked = false; }
+    /* NAM GWAS: sending the NAM lines is the expected hand-off, so "replace" is
+       pre-ticked whenever they can be offered; untick it for a region-only send. */
+    if (DOM.sendAccReplaceChk) { DOM.sendAccReplaceChk.disabled = !canAcc; DOM.sendAccReplaceChk.checked = canAcc; }
     if (DOM.sendAccAddChk) { DOM.sendAccAddChk.disabled = !canAcc; DOM.sendAccAddChk.checked = false; }
 
     const n = (typeof S !== 'undefined' && S.selected) ? S.selected.size : 0;
     if (DOM.accCountReplace) DOM.accCountReplace.textContent = n;
     if (DOM.accCountAdd) DOM.accCountAdd.textContent = n;
 
+    renderSendMap();
     updateSendPopupState();
     DOM.sendPopup.classList.add('open');
     DOM.sendPopupBackdrop.classList.add('open');
@@ -1207,8 +1438,13 @@
     const wantsAdd = !!DOM.sendAccAddChk && DOM.sendAccAddChk.checked;
     if (DOM.sendConfirmBtn) DOM.sendConfirmBtn.disabled = !wantsRegion && !wantsReplace && !wantsAdd;
     if (DOM.hoHint) {
-      DOM.hoHint.textContent = canRegion ? ''
-        : 'This region spans multiple chromosomes, so it can’t be sent to SNPVersity; SNPVersity needs a single continuous region, on one chromosome.';
+      const switching = chosenVersityDatasetId() !== defaultVersityDatasetId()
+        && typeof S !== 'undefined' && S.dataset !== chosenVersityDatasetId();
+      DOM.hoHint.textContent = !canRegion
+        ? 'This region holds no SNPs, or spans more than one chromosome; SNPVersity needs a single continuous region on one chromosome with SNPs in it.'
+        : (switching && !wantsReplace && !wantsAdd
+          ? 'SNPVersity will switch to this VCF set; its accession lists are not shared with other sets, so the current selection is cleared.'
+          : '');
     }
   }
 
@@ -1222,6 +1458,11 @@
 
     const payload = { from: 'GWAS Explorer' };
     const noteParts = [];
+    const chosenDs = chosenVersityDatasetId();
+    /* An explicitly chosen non-default VCF set always travels with the payload,
+       so a region-only send also opens that set. The default set keeps the
+       original behaviour (dataset sent only together with accessions). */
+    if (chosenDs && chosenDs !== defaultVersityDatasetId()) payload.dataset = chosenDs;
 
     if (wantsRegion) {
       payload.chr = 'chr' + currentRegion.chr;
@@ -1229,12 +1470,21 @@
       payload.end = currentRegion.bpEnd;
       noteParts.push(activeEntry.trait + ' — ' + activeEntry.measure + ' (' + activeEntry.population + ') — ' + currentRegion.coordLabel);
     }
-    if (wantsAcc) {
+    if (wantsAcc && activeEntry.samplesFile) {
+      const gi = accessionInfo();
+      payload.dataset = gi.dataset;
+      payload.accessions = gi.ids;
+      payload.merge = wantsReplace ? 'replace' : 'add';
+      noteParts.push(gi.ids.length + ' ' + activeEntry.population + ' lines of the ' + activeEntry.trait + ' GWAS (GRIN traits)' +
+        (gi.missing ? '; ' + gi.missing + ' not in this set' : ''));
+    } else if (wantsAcc) {
       const info = namAccessionInfo();
       payload.dataset = info.dataset;
       payload.accessions = info.ids;
       payload.merge = wantsReplace ? 'replace' : 'add';
-      noteParts.push('NAM population accessions (B73 v5 reference + NAM founder panel)');
+      noteParts.push(info.mapped.length + ' of ' + info.names.length + ' NAM lines incl. B73 (' + info.ids.length + ' sample' + (info.ids.length === 1 ? '' : 's')
+        + (info.translated ? ', GRIN-linked release ids' : '') + ')'
+        + (info.missing.length ? '; not available in this set: ' + info.missing.join(', ') : ''));
     } else {
       /* No accessions in this payload — never let a leftover merge choice
          apply to (and potentially wipe) the user's existing accession
@@ -1250,25 +1500,44 @@
   /* ------------------------------------------------------------------ *
    *  CSV EXPORT — Blob + temporary <a download> (no Claude sandbox here)*
    * ------------------------------------------------------------------ */
-  const CSV_HEADER = 'Chr,SNP,bp,A1,A2,Freq,b,se,p,neg_log10_p\n';
+  /* the file's own columns (p or p_SPA; N and q where present) + -log10 of its p */
+  function csvHeader(data) { return data.header.join(',') + ',neg_log10_' + data.pName + '\n'; }
 
   /* # -prefixed provenance lines ahead of the header — these files are a
      one-way export (never re-parsed by this app), so a leading comment is
      safe; it just carries the dataset's identity/source out of the app
      with the data, rather than only living on-screen. */
-  function csvSourceComment(entry) {
+  function csvSourceComment(entry, threshText) {
     let c = '# ' + entry.trait + ' - ' + measureShort(entry.measure) + ' · ' + entry.population + ' · ' + entry.publication + '\n';
-    if (entry.publicationUrl) c += '# For more information about this dataset, see ' + entry.publicationUrl + '\n';
+    if (isGrinEntry(entry)) {
+      c += '# Phenotype: GRIN descriptor ' + entry.grinDescriptor + '; 1 = ' + entry.caseLabel +
+        (entry.nCases != null ? ' (' + entry.nCases + ' lines)' : '') + ', 0 = ' + entry.controlLabel +
+        (entry.nControls != null ? ' (' + entry.nControls + ' lines)' : '') + '\n';
+      c += '# GWAS: ' + entry.gwasMethod + '; p_SPA = saddlepoint-corrected P; q = Benjamini-Hochberg FDR over all ' +
+        (entry.totalMarkers != null ? entry.totalMarkers.toLocaleString('en-US') + ' ' : '') + 'markers tested; N = lines tested at the marker\n';
+    } else if (entry.phenotypeSource) {
+      c += '# Original phenotype data: ' + entry.phenotypeSource +
+        (entry.phenotypeSourceUrl ? ' (' + entry.phenotypeSourceUrl + ')' : '') +
+        '; processed and analyzed in ' + entry.publication +
+        (entry.publicationUrl ? ' (' + entry.publicationUrl + ')' : '') + '\n';
+    } else if (entry.publicationUrl) {
+      c += '# For more information about this dataset, see ' + entry.publicationUrl + '\n';
+    }
+    if (threshText) c += '# Significance threshold: ' + threshText + '\n';
     return c;
   }
 
-  function buildCsv(entry, data, indices) {
+  function buildCsv(entry, data, indices, threshText) {
     const out = new Array(indices.length);
+    const w = data.header.length;
     for (let k = 0; k < indices.length; k++) {
-      const idx = indices[k], f = data.fields[idx];
-      out[k] = f[0] + ',' + f[1] + ',' + f[2] + ',' + f[3] + ',' + f[4] + ',' + f[5] + ',' + f[6] + ',' + f[7] + ',' + f[8] + ',' + data.negLogP[idx].toFixed(4);
+      const idx = indices[k];
+      out[k] = data.fields[idx].slice(0, w).join(',') + ',' + data.negLogP[idx].toFixed(4);
     }
-    return csvSourceComment(entry) + CSV_HEADER + out.join('\n') + '\n';
+    return csvSourceComment(entry, threshText) + csvHeader(data) + out.join('\n') + '\n';
+  }
+  function activeThreshPlainText() {
+    return threshPlainText(activeEntry, DATA, threshSource, threshMethod, threshAlpha, ACTIVE_THRESH_INFO);
   }
 
   function downloadCsv(filenameBase, csvText) {
@@ -1283,7 +1552,7 @@
   function exportAllSignificant() {
     const sigAll = [];
     for (let i = 0; i < DATA.n; i++) if (DATA.negLogP[i] >= ACTIVE_THRESH_NEGLOG) sigAll.push(i);
-    downloadCsv('GWAS_' + activeEntry.id + '_significant_SNPs_' + sigAll.length, buildCsv(activeEntry, DATA, sigAll));
+    downloadCsv('GWAS_' + activeEntry.id + '_significant_SNPs_' + sigAll.length, buildCsv(activeEntry, DATA, sigAll, activeThreshPlainText()));
   }
 
   function exportRegion() {
@@ -1292,7 +1561,8 @@
        screen, so the export always matches what's shown. */
     const label = currentRegion.chrLabel.replace(/\s+/g, '').replace(/[–:]/g, '-');
     const suffix = regionFilter === 'sig' ? 'significant' : 'all';
-    downloadCsv('GWAS_' + activeEntry.id + '_region_' + label + '_' + suffix, buildCsv(activeEntry, DATA, currentTableList));
+    downloadCsv('GWAS_' + activeEntry.id + '_region_' + label + '_' + suffix,
+      buildCsv(activeEntry, DATA, currentTableList, regionFilter === 'sig' ? activeThreshPlainText() : null));
   }
 
   /* ------------------------------------------------------------------ *
@@ -1361,6 +1631,11 @@
         exportSummary.clamped.length + ' dataset' + (exportSummary.clamped.length === 1 ? '' : 's') +
         ' — results below that were never available.');
     }
+    if (exportSummary.noFdr && exportSummary.noFdr.length) {
+      parts.push('Skipped (no FDR values; FDR is available for the GRIN traits only): ' + exportSummary.noFdr.map(function (e) {
+        return escAttr(e.trait + ' — ' + measureShort(e.measure) + ' (' + e.population + ')');
+      }).join(', ') + '.');
+    }
     if (exportSummary.failed.length) {
       parts.push('Could not fetch: ' + exportSummary.failed.map(function (e) {
         return escAttr(e.trait + ' — ' + measureShort(e.measure));
@@ -1385,7 +1660,9 @@
      scope would export — i.e. downloading now would silently imply
      completeness for a cutoff that was never actually applied upstream. */
   function exportThresholdInvalid() {
-    if (exportThreshSource !== 'custom') return false;
+    /* FDR thresholds depend on each file's q values, so their floor is only
+       known after fetching: runExport() caps those and reports them. */
+    if (exportThreshSource !== 'custom' || exportThreshMethod === 'fdr') return false;
     const entries = resolveExportEntries();
     if (!entries.length) return false;
     return entries.some(function (e) {
@@ -1399,6 +1676,15 @@
     const canSelected = !!activeEntry;
     const busy = exportBusy;
     const invalid = exportThresholdInvalid();
+    const scoped = resolveExportEntries();
+    const nGrin = scoped.filter(function (e) { return !hasPublishedThreshold(e); }).length;
+    const nNoFdr = scoped.filter(function (e) { return !isGrinEntry(e); }).length;
+    let thrNote = '';
+    if (exportThreshSource === 'published' && nGrin) {
+      thrNote = 'The GRIN traits (' + nGrin + ' dataset' + (nGrin === 1 ? '' : 's') + ' here) have no published threshold; their default, SimpleM at &alpha;=0.05, is used.';
+    } else if (exportThreshSource === 'custom' && exportThreshMethod === 'fdr' && nNoFdr) {
+      thrNote = 'FDR is available for the GRIN traits only; the other ' + nNoFdr + ' dataset' + (nNoFdr === 1 ? '' : 's') + ' here will be skipped.';
+    }
     return (
       '<div class="gwx-send-popup-head">' +
         '<h3>Export results</h3>' +
@@ -1427,10 +1713,12 @@
             '<div class="gwx-seg" role="group" aria-label="Export threshold method">' +
               '<button id="gwxExpThreshSimpleM" class="' + (exportThreshMethod === 'simplem' ? 'on' : '') + '" type="button"' + (busy ? ' disabled' : '') + '>SimpleM</button>' +
               '<button id="gwxExpThreshBonferroni" class="' + (exportThreshMethod === 'bonferroni' ? 'on' : '') + '" type="button"' + (busy ? ' disabled' : '') + '>Bonferroni</button>' +
+              (MANIFEST.some(isGrinEntry) ? '<button id="gwxExpThreshFdr" class="' + (exportThreshMethod === 'fdr' ? 'on' : '') + '" type="button"' + (busy ? ' disabled' : '') + '>FDR</button>' : '') +
             '</div>' +
             '<label class="gwx-thresh-alpha">&alpha; <input type="text" id="gwxExpAlphaInput" value="' + escAttr(exportThreshAlpha) + '" inputmode="decimal"' + (busy ? ' disabled' : '') + ' /></label>' +
           '</div>' +
         '</div>' +
+        (thrNote ? '<div class="gwx-export-floor-note">' + thrNote + '</div>' : '') +
         // (exportThreshSource === 'custom' ? '<div class="gwx-export-floor-note">Threshold must be at least p &le; 0.001 (&minus;log&#8321;&#8320;P &ge; 3).</div>' : '') +
         (invalid ? '<div class="gwx-export-note gwx-export-warn">This custom threshold is less stringent than the data\'s floor — every file here only keeps p &le; 0.001 (&minus;log&#8321;&#8320;P &ge; 3). Choose <b>Published</b>, or a stricter &alpha;/method, before exporting.</div>' : '') +
         (exportProgress.phase ? '<div class="gwx-export-progress" id="gwxExportProgress">' + exportProgressText() + '</div>' : '') +
@@ -1489,6 +1777,8 @@
     if (custom) custom.addEventListener('click', function () { exportThreshSource = 'custom'; renderExportPopup(); });
     if (simpleM) simpleM.addEventListener('click', function () { exportThreshMethod = 'simplem'; renderExportPopup(); });
     if (bonferroni) bonferroni.addEventListener('click', function () { exportThreshMethod = 'bonferroni'; renderExportPopup(); });
+    const fdr = document.getElementById('gwxExpThreshFdr');
+    if (fdr) fdr.addEventListener('click', function () { exportThreshMethod = 'fdr'; renderExportPopup(); });
     if (alphaInput) {
       const commit = function () {
         const v = parseFloat(alphaInput.value);
@@ -1538,15 +1828,17 @@
     }
 
     const clamped = [];
+    const noFdr = [];
     const files = [];
     entries.forEach(function (e) {
       const data = datasetCache.get(e.id);
       if (!data) return;
-      const c = clampedThreshold(e, exportThreshSource, exportThreshMethod, exportThreshAlpha);
+      const c = clampedThreshold(e, exportThreshSource, exportThreshMethod, exportThreshAlpha, data);
+      if (c.unavailable) { noFdr.push(e); return; }
       if (c.clamped) clamped.push(e);
       const idx = [];
       for (let i = 0; i < data.n; i++) if (data.negLogP[i] >= c.negLog) idx.push(i);
-      files.push({ entry: e, csv: buildCsv(e, data, idx) });
+      files.push({ entry: e, csv: buildCsv(e, data, idx, threshPlainText(e, data, exportThreshSource, exportThreshMethod, exportThreshAlpha, c.t)) });
     });
 
     let zipError = null;
@@ -1564,7 +1856,7 @@
 
     exportBusy = false;
     exportProgress = { phase: '', done: 0, total: 0 };
-    exportSummary = { clamped: clamped, failed: failed, zipError: zipError };
+    exportSummary = { clamped: clamped, failed: failed, noFdr: noFdr, zipError: zipError };
     renderExportPopup();
   }
 
@@ -1631,6 +1923,9 @@
     DOM.accCountReplace = document.getElementById('gwxAccCountReplace');
     DOM.accCountAdd = document.getElementById('gwxAccCountAdd');
     DOM.hoHint = document.getElementById('gwxHoHint');
+    DOM.sendDatasetSel = document.getElementById('gwxSendDataset');
+    DOM.sendDatasetRow = document.getElementById('gwxSendDatasetRow');
+    DOM.sendMap = document.getElementById('gwxSendMap');
     DOM.plotCtx = DOM.plotCanvas.getContext('2d');
     DOM.miniCtx = DOM.miniCanvas.getContext('2d');
 
@@ -1689,6 +1984,7 @@
     if (DOM.sendAccReplaceChk) DOM.sendAccReplaceChk.addEventListener('change', onAccReplaceChange);
     if (DOM.sendAccAddChk) DOM.sendAccAddChk.addEventListener('change', onAccAddChange);
     DOM.sendConfirmBtn.addEventListener('click', confirmSendToVersity);
+    if (DOM.sendDatasetSel) DOM.sendDatasetSel.addEventListener('change', onSendDatasetChange);
     document.getElementById('gwxExportAllBtn').addEventListener('click', exportAllSignificant);
 
     wireThresholdBar();
@@ -1708,11 +2004,11 @@
     const published = document.getElementById('gwxThreshPublished');
     const custom = document.getElementById('gwxThreshCustom');
     const customControls = document.getElementById('gwxThreshCustomControls');
-    const simpleM = document.getElementById('gwxThreshSimpleM');
-    const bonferroni = document.getElementById('gwxThreshBonferroni');
+    const methodBtns = threshMethodButtons();
     const alphaInput = document.getElementById('gwxAlphaInput');
-    if (!published) return;
+    if (!alphaInput) return;
 
+    /* Published/Custom only exists for datasets with a published threshold */
     function setSource(src) {
       threshSource = src;
       published.classList.toggle('on', src === 'published');
@@ -1720,20 +2016,18 @@
       customControls.style.display = src === 'custom' ? 'flex' : 'none';
       onThresholdChange();
     }
-    published.addEventListener('click', function () { setSource('published'); });
-    custom.addEventListener('click', function () { setSource('custom'); });
+    if (published) published.addEventListener('click', function () { setSource('published'); });
+    if (custom) custom.addEventListener('click', function () { setSource('custom'); });
 
-    simpleM.addEventListener('click', function () {
-      if (simpleM.disabled) return;
-      threshMethod = 'simplem';
-      simpleM.classList.add('on'); bonferroni.classList.remove('on');
-      onThresholdChange();
-    });
-    bonferroni.addEventListener('click', function () {
-      if (bonferroni.disabled) return;
-      threshMethod = 'bonferroni';
-      bonferroni.classList.add('on'); simpleM.classList.remove('on');
-      onThresholdChange();
+    Object.keys(methodBtns).forEach(function (m) {
+      const b = methodBtns[m];
+      if (!b) return;
+      b.addEventListener('click', function () {
+        if (b.disabled) return;
+        threshMethod = m;
+        syncMethodButtons(methodBtns);
+        onThresholdChange();
+      });
     });
 
     function commitAlpha() {
@@ -1746,20 +2040,29 @@
     alphaInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); commitAlpha(); alphaInput.blur(); } });
   }
 
+  function threshMethodButtons() {
+    return { simplem: document.getElementById('gwxThreshSimpleM'), bonferroni: document.getElementById('gwxThreshBonferroni'),
+             fdr: document.getElementById('gwxThreshFdr') };
+  }
+  function syncMethodButtons(btns) {
+    Object.keys(btns).forEach(function (k) { if (btns[k]) btns[k].classList.toggle('on', k === threshMethod); });
+  }
+
+  /* back to the dataset's default: Published, or SimpleM α=0.05 for a GRIN trait */
   function resetThresholdSource() {
-    if (threshSource === 'published' && threshMethod === 'simplem' && threshAlpha === 0.05) return;
-    threshSource = 'published'; threshMethod = 'simplem'; threshAlpha = 0.05;
+    const src0 = threshSource, m0 = threshMethod, a0 = threshAlpha;
+    setDefaultThreshold(activeEntry);
+    if (src0 === threshSource && m0 === threshMethod && a0 === threshAlpha) return;
     const published = document.getElementById('gwxThreshPublished');
     const custom = document.getElementById('gwxThreshCustom');
     const customControls = document.getElementById('gwxThreshCustomControls');
-    const simpleM = document.getElementById('gwxThreshSimpleM');
-    const bonferroni = document.getElementById('gwxThreshBonferroni');
     const alphaInput = document.getElementById('gwxAlphaInput');
-    if (published) published.classList.add('on');
-    if (custom) custom.classList.remove('on');
-    if (customControls) customControls.style.display = 'none';
-    if (simpleM) simpleM.classList.add('on');
-    if (bonferroni) bonferroni.classList.remove('on');
+    if (published) {
+      published.classList.add('on');
+      if (custom) custom.classList.remove('on');
+      if (customControls) customControls.style.display = 'none';
+    }
+    syncMethodButtons(threshMethodButtons());
     if (alphaInput) alphaInput.value = threshAlpha;
     onThresholdChange();
   }
@@ -1776,7 +2079,7 @@
   /* ------------------------------------------------------------------ *
    *  DATASET PICKER — faceted trait/population/publication filter      *
    * ------------------------------------------------------------------ */
-  const TRAIT_CATEGORY_ORDER = ['Plant Architecture', 'Yield Component', 'Flowering Time'];
+  const TRAIT_CATEGORY_ORDER = ['Plant Architecture', 'Yield Component', 'Flowering Time', 'Ear & Kernel Color'];
 
   function facetFieldHTML(facet, label) {
     const opts = optionsFor(facet);
@@ -1890,7 +2193,9 @@
         escAttr(activeEntry.population) + ' · ' + escAttr(activeEntry.publication) +
         (alt.length ? ' · ' + alt.length + ' other match' + (alt.length === 1 ? '' : 'es') + ' for this filter' : '') +
         ' <button class="gwx-picker-clear" id="gwxPickerClear" type="button">change dataset</button>' +
-        (activeEntry.publicationUrl ? doiNoteHTML(activeEntry.publicationUrl) : '') +
+        (isGrinEntry(activeEntry) ? '<div class="gwx-picker-doi">' + grinPhenotypeShortHTML(activeEntry) + '</div>'
+          : activeEntry.phenotypeSource ? '<div class="gwx-picker-doi">' + phenotypeSourceHTML(activeEntry) + '</div>'
+          : activeEntry.publicationUrl ? doiNoteHTML(activeEntry.publicationUrl) : '') +
         '</div>' +
         (alt.length && cands.length <= CHIP_CAP ? chipListHTML(cands, activeEntry.id) : '');
     } else if (cands.length === 0) {
@@ -1904,7 +2209,7 @@
     }
     return '<div class="card pad gwx-picker">' +
       '<div class="gwx-picker-row">' +
-        facetFieldHTML('publication', 'Publication') + traitDropdownHTML() + facetFieldHTML('population', 'Population') +
+        facetFieldHTML('publication', 'Source') + traitDropdownHTML() + facetFieldHTML('population', 'Population') +
       '</div>' +
       status +
       '<div class="gwx-picker-export-row">' +
@@ -2002,9 +2307,9 @@
      the two don't repeat the same framing. */
   function generalHeaderHTML() {
     return '<div class="sec"><div class="bar"></div><div style="width:100%">' +
-      '<div class="n">GWAS MANHATTAN PLOT EXPLORER </div>' +
-      '<h2>Explore published GWAS results</h2>' +
-      '<p>Browse Manhattan plots displaying results from curated GWAS publications across traits and populations. ' +
+      '<div class="n">GWAS EXPLORER · MANHATTAN PLOTS</div>' +
+      '<h2>Explore GWAS results</h2>' +
+      '<p>Browse Manhattan plots displaying results from curated GWAS publications and selected GRIN phenotypes across traits and populations. ' +
       'Pick a dataset below, then pan, zoom, and drag-select regions to inspect significant SNPs; ' +
       'export them as a CSV, or hand a region and/or population off to SNPVersity to keep exploring.</p>' +
     '</div></div>' +
@@ -2043,7 +2348,7 @@
           '<ul>' +
             '<li>Wisconsin Diversity Panel (WiDiv)</li>' +
             '<li>Nested Association Mapping (NAM) population</li>' +
-            '<li>Maize Association Panel (MAP; also known as the Maize 282 or Buckler–Goodman panel)</li>' +
+            '<li>Maize Association Panel (MAP; also known as the Maize 282, Goodman, or Goodman-Buckler Panel)</li>' +
           '</ul>' +
           '<h4>Requirements</h4>' +
           '<ul>' +
@@ -2089,7 +2394,52 @@
     });
   }
 
+  /* The study that originally measured the phenotypes this GWAS was run on,
+     when it differs from the publication that processed them and ran the
+     GWAS (e.g. NAM field data from Hung et al. 2012, plasticity and GWAS in
+     Tibbs-Cortes et al. 2024). */
+  function phenotypeSourceHTML(entry) {
+    if (!entry.phenotypeSource) return '';
+    const u = entry.phenotypeSourceUrl;
+    return 'Original phenotype data: ' + escAttr(entry.phenotypeSource) +
+      (u ? ' (<a href="' + escAttr(u) + '" target="_blank" rel="noopener">' + escAttr(u) + '</a>)' : '') +
+      (entry.publication ? '; processed and analyzed in ' + escAttr(entry.publication) +
+        (entry.publicationUrl ? ' (<a href="' + escAttr(entry.publicationUrl) + '" target="_blank" rel="noopener">' + escAttr(entry.publicationUrl) + '</a>)' : '') : '');
+  }
+
+  /* GRIN-trait GWAS: the descriptor and how it was coded (cases / controls,
+     and the panel's lines left out, by their descriptor value). */
+  function grinPhenotypeShortHTML(e) {
+    return 'Phenotype: GRIN descriptor ' + escAttr(e.grinDescriptor) + ', ' + escAttr(e.caseLabel) + ' vs. ' + escAttr(e.controlLabel) +
+      '. GWAS run on the GRIN-linked 2026 release; no publication yet.';
+  }
+  function grinPhenotypeHTML(e) {
+    return 'Phenotype: GRIN descriptor <b>' + escAttr(String(e.grinDescriptor).replace(/-/g, ' ')) + '</b>, coded 1 = ' + escAttr(e.caseLabel) +
+      (e.nCases != null ? ' (<b>' + e.nCases + '</b> lines)' : '') + ', 0 = ' + escAttr(e.controlLabel) +
+      (e.nControls != null ? ' (<b>' + e.nControls + '</b> lines)' : '');
+  }
+
+  /* The one place the P (SPA) note appears for a GRIN trait: binary traits use
+     the saddlepoint-corrected P for the plot, the thresholds and the downloads. */
+  function grinIntroHTML() {
+    const e = activeEntry;
+    return '<div class="sec"><div class="bar"></div><div style="width:100%">' +
+      '<div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:16px;margin:0">Dataset details</h2>' +
+        defPopoverHTML('gwxIntroHelpBtn', 'gwxIntroHelpPop', 'Dataset details definitions', GRIN_INTRO_DEF_TERMS) +
+      '</div>' +
+      '<p style="max-width:none;margin-top:6px">Trait: <b>' + escAttr(e.trait) + ' - ' + escAttr(measureShort(e.measure)) + '</b> · Population: <b>' + escAttr(e.population) +
+      '</b> · Source: <b>' + escAttr(e.publication) + '</b> (see <a href="#snptrait">Accession Explorer</a>) · GWAS method: <b>' + escAttr(e.gwasMethod) +
+      '</b>, P values are saddlepoint-corrected (P (SPA)).<br>' +
+      grinPhenotypeHTML(e) + '<br>' +
+      'Total markers: <b>' + (e.totalMarkers != null ? e.totalMarkers.toLocaleString() : DATA.n.toLocaleString()) + '</b>' +
+      ' · Default significance threshold: <b>' + pSym(DATA) + ' &lt; ' + formatPValue(e.threshP) + '</b> (−log₁₀P &gt; ' + publishedThreshNegLog().toFixed(2) + ') (' +
+      escAttr(e.thresholdMethod) + ', α=' + escAttr(e.thresholdAlpha) + ') · Significant markers: <b>' + publishedTotalSig().toLocaleString() + '</b>' +
+      '</p>' +
+    '</div></div>';
+  }
+
   function introHTML() {
+    if (isGrinEntry(activeEntry)) return grinIntroHTML();
     const totalMarkersStr = activeEntry.totalMarkers != null ? activeEntry.totalMarkers.toLocaleString() : DATA.n.toLocaleString();
     return '<div class="sec"><div class="bar"></div><div style="width:100%">' +
       '<div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:16px;margin:0">Dataset details</h2>' +
@@ -2100,17 +2450,23 @@
       '</b> · GWAS method: <b>' + escAttr(activeEntry.gwasMethod) + '</b><br>' +
       'Total markers: <b>' + totalMarkersStr + '</b> · Published significance threshold: <b>p &lt; ' + formatPValue(activeEntry.threshP) + '</b> (−log₁₀P &gt; ' + publishedThreshNegLog().toFixed(2) + ') (' + escAttr(activeEntry.thresholdMethod || 'SimpleM') + ', α=' + escAttr(activeEntry.thresholdAlpha) + ')· ' +
       'Significant markers: <b>' + publishedTotalSig().toLocaleString() + '</b>' +
-      (activeEntry.publicationUrl ? '<br>For more information about this dataset, see <a href="' + escAttr(activeEntry.publicationUrl) + '" target="_blank" rel="noopener">' + escAttr(activeEntry.publicationUrl) + '</a>' : '') +
+      (activeEntry.phenotypeSource ? '<br>' + phenotypeSourceHTML(activeEntry)
+        : activeEntry.publicationUrl ? '<br>For more information about this dataset, see <a href="' + escAttr(activeEntry.publicationUrl) + '" target="_blank" rel="noopener">' + escAttr(activeEntry.publicationUrl) + '</a>' : '') +
       '</p>' +
     '</div></div>';
   }
 
   function threshReadoutText() {
+    const t = ACTIVE_THRESH_INFO || {};
+    const isDefault = !hasPublishedThreshold(activeEntry) && threshMethod === 'simplem' && threshAlpha === 0.05;
     const label = threshSource === 'published'
       ? ((activeEntry.thresholdMethod || 'SimpleM') + ', α=' + activeEntry.thresholdAlpha + ' (published)')
-      : (threshMethod === 'bonferroni' ? 'Bonferroni' : 'SimpleM') + ', α=' + threshAlpha;
-    return 'p &lt; ' + formatPValue(ACTIVE_THRESH_P) + ' (−log₁₀P &gt; ' + ACTIVE_THRESH_NEGLOG.toFixed(2) + '), ' + label + ' — <b>' +
-      ACTIVE_TOTAL_SIG.toLocaleString() + '</b> significant';
+      : METHOD_LABEL[threshMethod] + ', α=' + threshAlpha + (isDefault ? ' (default)' : '');
+    if (t.none) return label + ' — <b>no marker</b> has q ≤ ' + threshAlpha;
+    const cmp = threshSource === 'custom' && threshMethod === 'fdr' ? ' &le; ' : ' &lt; ';
+    return pSym(DATA) + cmp + formatPValue(ACTIVE_THRESH_P) + ' (−log₁₀P &gt; ' + ACTIVE_THRESH_NEGLOG.toFixed(2) + '), ' + label + ' — <b>' +
+      ACTIVE_TOTAL_SIG.toLocaleString() + '</b> significant' +
+      (t.beyondFloor ? ' <span title="α reaches past the largest q in the file: markers with P &gt; 0.001 were not kept">(capped at the 0.001 floor)</span>' : '');
   }
 
   /* ------------------------------------------------------------------ *
@@ -2161,26 +2517,34 @@
   }
 
   const THRESH_DEF_TERMS = ['Published significance threshold', 'Custom threshold', 'SimpleM', 'Bonferroni', 'α (alpha)', '−log₁₀P', 'Significant markers'];
+  const GRIN_THRESH_DEF_TERMS = ['Default significance threshold', 'SimpleM', 'Bonferroni', 'FDR', 'α (alpha)', '−log₁₀P', 'Significant markers'];
   const REGION_DEF_TERMS = ['SNP', 'Chr', 'BP', 'A1/A2', 'Freq', 'Beta', 'SE', 'P', '−log₁₀P'];
+  const GRIN_REGION_DEF_TERMS = ['SNP', 'Chr', 'BP', 'A1/A2', 'Freq', 'Beta (binary trait)', 'SE', 'P (SPA)', '−log₁₀P', 'N', 'FDR q'];
   const INTRO_DEF_TERMS = ['Trait', 'Measure: Trait value (intercept)', 'Measure: Linear plasticity (slope)', 'GWAS method', 'Total markers', 'Significant markers', 'Published significance threshold'];
-  const EXPORT_THRESH_DEF_TERMS = ['Published significance threshold', 'Custom threshold', 'SimpleM', 'Bonferroni', 'α (alpha)'];
+  const GRIN_INTRO_DEF_TERMS = ['Trait', 'Source: GRIN traits', 'Measure: binary trait', 'GWAS method', 'P (SPA)', 'Total markers', 'Significant markers', 'Default significance threshold'];
+  const EXPORT_THRESH_DEF_TERMS = ['Published significance threshold', 'Custom threshold', 'SimpleM', 'Bonferroni', 'FDR', 'α (alpha)', 'P (SPA)'];
 
   function thresholdBarHTML() {
     const hasSimpleM = !!activeEntry.effectiveMarkers;
     const hasBonferroni = !!activeEntry.totalMarkers;
+    const hasPub = hasPublishedThreshold(activeEntry);
+    const showCustom = !hasPub || threshSource === 'custom';
     return '<div class="card gwx-thresh-bar">' +
       '<span class="gwx-thresh-label">Display significance threshold: </span>' +
-      defPopoverHTML('gwxThreshHelpBtn', 'gwxThreshHelpPop', 'Significance threshold help', THRESH_DEF_TERMS) +
-      '<div class="gwx-seg" role="group" aria-label="Threshold source">' +
-        '<button id="gwxThreshPublished" class="' + (threshSource === 'published' ? 'on' : '') + '" type="button">Published</button>' +
-        '<button id="gwxThreshCustom" class="' + (threshSource === 'custom' ? 'on' : '') + '" type="button">Custom</button>' +
-      '</div>' +
-      '<div class="gwx-thresh-custom" id="gwxThreshCustomControls" style="display:' + (threshSource === 'custom' ? 'flex' : 'none') + '">' +
+      defPopoverHTML('gwxThreshHelpBtn', 'gwxThreshHelpPop', 'Significance threshold help', hasPub ? THRESH_DEF_TERMS : GRIN_THRESH_DEF_TERMS) +
+      (hasPub
+        ? '<div class="gwx-seg" role="group" aria-label="Threshold source">' +
+            '<button id="gwxThreshPublished" class="' + (threshSource === 'published' ? 'on' : '') + '" type="button">Published</button>' +
+            '<button id="gwxThreshCustom" class="' + (threshSource === 'custom' ? 'on' : '') + '" type="button">Custom</button>' +
+          '</div>'
+        : '') +
+      '<div class="gwx-thresh-custom" id="gwxThreshCustomControls" style="display:' + (showCustom ? 'flex' : 'none') + '">' +
         '<div class="gwx-seg" role="group" aria-label="Threshold method">' +
           '<button id="gwxThreshSimpleM" class="' + (threshMethod === 'simplem' ? 'on' : '') + '" type="button"' +
             (hasSimpleM ? '' : ' disabled title="No effective marker count available for this dataset"') + '>SimpleM</button>' +
           '<button id="gwxThreshBonferroni" class="' + (threshMethod === 'bonferroni' ? 'on' : '') + '" type="button"' +
             (hasBonferroni ? '' : ' disabled title="No marker count available for this dataset"') + '>Bonferroni</button>' +
+          (DATA && DATA.qOf ? '<button id="gwxThreshFdr" class="' + (threshMethod === 'fdr' ? 'on' : '') + '" type="button">FDR</button>' : '') +
         '</div>' +
         '<label class="gwx-thresh-alpha">&alpha; <input type="text" id="gwxAlphaInput" value="' + escAttr(threshAlpha) + '" inputmode="decimal" /></label>' +
       '</div>' +
@@ -2263,7 +2627,7 @@
             '<button id="gwxFilterAll" class="on" type="button">All SNPs</button>' +
             '<button id="gwxFilterSig" type="button">Significant only</button>' +
           '</div>' +
-          defPopoverHTML('gwxRegionHelpBtn', 'gwxRegionHelpPop', 'Table column definitions', REGION_DEF_TERMS) +
+          defPopoverHTML('gwxRegionHelpBtn', 'gwxRegionHelpPop', 'Table column definitions', isGrinEntry(activeEntry) ? GRIN_REGION_DEF_TERMS : REGION_DEF_TERMS) +
         '</div>' +
         '<span class="gwx-hint" id="gwxShownHint"></span>' +
       '</div>' +
@@ -2285,13 +2649,16 @@
         '<button class="gwx-panel-close" id="gwxSendPopupCloseBtn" aria-label="Close">&times;</button>' +
       '</div>' +
       '<div class="gwx-send-popup-body">' +
+        '<label class="gwx-ho-field" id="gwxSendDatasetRow"><span>VCF set in SNPVersity</span>' +
+          '<select id="gwxSendDataset"></select></label>' +
         '<label class="gwx-ho-check"><input type="checkbox" id="gwxSendRegionChk">' +
           '<span>Send this genomic region</span></label>' +
-        (activeEntry.population === 'NAM'
+        (entryOffersAccessions(activeEntry)
           ? '<label class="gwx-ho-check"><input type="checkbox" id="gwxSendAccReplaceChk">' +
               '<span>Send accessions — replace the <b id="gwxAccCountReplace">0</b> accessions currently selected in SNPVersity</span></label>' +
             '<label class="gwx-ho-check"><input type="checkbox" id="gwxSendAccAddChk">' +
-              '<span>Send accessions — keep the <b id="gwxAccCountAdd">0</b> accessions currently selected in SNPVersity and add to them</span></label>'
+              '<span>Send accessions — keep the <b id="gwxAccCountAdd">0</b> accessions currently selected in SNPVersity and add to them</span></label>' +
+            '<div class="gwx-ho-map" id="gwxSendMap"></div>'
           : '') +
         '<div class="gwx-ho-hint" id="gwxHoHint"></div>' +
       '</div>' +
@@ -2354,7 +2721,7 @@
     '.gwx-toolbar select:focus,.gwx-toolbar input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-50)}' +
     '.gwx-toolbar input[type=text]{font:inherit;font-family:var(--mono);font-size:12.5px;padding:7px 11px;border-radius:var(--rad-sm);border:1px solid var(--line);background:#fff;color:var(--ink);width:210px}' +
     '.gwx-search-wrap{position:relative}' +
-    '.gwx-search-status{position:absolute;top:100%;left:0;margin-top:6px;background:#fff8ec;border:1px solid #f3e3c2;color:#7a5a17;font-size:11.5px;line-height:1.4;padding:6px 10px;border-radius:8px;box-shadow:var(--shadow-lg);white-space:nowrap;z-index:15;display:none}' +
+    '.gwx-search-status{position:absolute;top:100%;left:0;margin-top:6px;background:#fff8ec;border:1px solid #f3e3c2;color:#7a5a17;font-size:11.5px;line-height:1.4;padding:6px 10px;border-radius:8px;box-shadow:var(--shadow-lg);white-space:normal;max-width:min(360px,90vw);z-index:15;display:none}' +
     '.gwx-search-status.show{display:block}' +
     '.gwx-help-wrap{position:relative;display:inline-flex}' +
     '.gwx-help-btn{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--muted);font:inherit;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1}' +
@@ -2390,7 +2757,7 @@
     '#gwxPlot.dragging{cursor:grabbing}' +
     '.gwx-selrect{position:absolute;top:0;bottom:0;background:rgba(207,138,18,.20);border-left:1.5px solid var(--gold);border-right:1.5px solid var(--gold);pointer-events:none;display:none}' +
     /* top/bottom match MARGIN.top(16)/MARGIN.bottom(34) so the line spans exactly the plot area */
-    '.gwx-crosshair{position:absolute;top:16px;bottom:34px;width:0;border-left:1.5px dashed var(--blue-600);pointer-events:none;display:none;z-index:4}' +
+    '.gwx-crosshair{position:absolute;top:50px;bottom:34px;width:0;border-left:1.5px dashed var(--blue-600);pointer-events:none;display:none;z-index:4}' +
     '.gwx-sel-label{position:absolute;top:3px;transform:translateX(-50%);background:var(--gold);color:#fff;font-family:var(--mono);font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;white-space:nowrap;pointer-events:none;display:none;z-index:6}' +
     '.gwx-tooltip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-lg);padding:9px 11px;font-size:12px;line-height:1.5;color:var(--ink);min-width:198px;z-index:5;display:none}' +
     '.gwx-tooltip .coord{font-family:var(--mono);font-weight:700;font-size:12.5px;color:var(--blue-600);margin-bottom:2px}' +
@@ -2443,6 +2810,10 @@
     '.gwx-panel-foot{padding:12px 18px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}' +
     '.gwx-panel-foot .row{display:flex;gap:8px}' +
     '.gwx-ho-check{display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;line-height:1.4}' +
+    '.gwx-ho-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px}' +
+    '.gwx-ho-field select{font:500 13px var(--body);color:var(--ink);padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}' +
+    '.gwx-ho-map{font-size:12px;color:var(--muted);line-height:1.45;margin:2px 0 0 24px}' +
+    '.gwx-ho-miss{color:#b45309}' +
     '.gwx-ho-check input{margin:0;position:relative;top:2px;cursor:pointer;flex:0 0 auto}' +
     '.gwx-ho-check input:disabled{cursor:not-allowed}' +
     '.gwx-ho-check input:disabled ~ span{color:var(--faint)}' +
@@ -2490,6 +2861,8 @@
       loadManifest().then(rerenderIfActive).catch(rerenderIfActive);
       return;
     }
+    // a permalink's dataset (#snpgwas/<id>, core.js applyRoute sets S.gwasEntry)
+    if (S.gwasEntry) { const e = MANIFEST.find(function (x) { return x.id === S.gwasEntry; }); S.gwasEntry = null; if (e) setActiveEntry(e); }
     page.innerHTML = shellHTML();
     wireContribute();
     wirePicker();
@@ -2498,7 +2871,21 @@
       updateReadout();
       resizeCanvases();
     }
+    if (typeof setRoute === 'function') setRoute('snpgwas', activeEntry ? activeEntry.id : '',
+      activeEntry ? [activeEntry.trait, activeEntry.measure, activeEntry.population].filter(Boolean).join(' · ') : '');
   }
 
-  SNPTools.register('snpgwas', { render: render });
+  SNPToolBox.register('snpgwas', {
+    render: render,
+    /* Programmatic region selection: same as a drag-select over bp lo..hi on one
+       chromosome of the loaded dataset (used by the headless tests; also a hook
+       for deep links). Returns false when no dataset is loaded. */
+    selectRegion: function (chr, bpLo, bpHi) {
+      if (!DATA || !GEOM) return false;
+      const c = parseInt(String(chr).replace(/^chr/i, ''), 10);
+      openRegionPanel(GEOM.chrOffset[c] + Math.min(bpLo, bpHi), GEOM.chrOffset[c] + Math.max(bpLo, bpHi));
+      return true;
+    },
+    activeEntryId: function () { return activeEntry ? activeEntry.id : null; },
+  });
 })();
