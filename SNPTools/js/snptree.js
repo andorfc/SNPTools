@@ -289,17 +289,17 @@ const SNPTree = (function () {
     </div>
 
     <div id="treeGW"></div>
-    <div id="treeMeta" class="meta-strip"></div>
-    <div class="card pad fade" id="treeStage" style="overflow:auto"></div>
-    <div class="card pad" style="margin-top:16px">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-        <b id="fmtTitle">Newick</b>
+    <div class="card pad" style="margin-bottom:16px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+        <b id="fmtTitle">${fmtTitle()}</b>
         <button class="qbtn" style="margin-left:auto" onclick="SNPTree.copyText()">Copy</button>
         <button class="qbtn" onclick="SNPTree.downloadText()">Download</button>
       </div>
-      <textarea id="fmtOut" readonly style="width:100%;height:150px;font-family:var(--mono);font-size:12px;
-        border:1px solid var(--line);border-radius:9px;padding:10px;resize:vertical;white-space:pre;overflow:auto"></textarea>
-    </div>`;
+      <textarea id="fmtOut" readonly rows="2" style="width:100%;height:44px;font-family:var(--mono);font-size:12px;line-height:1.4;
+        border:1px solid var(--line);border-radius:9px;padding:6px 10px;resize:vertical;white-space:pre;overflow:auto;display:block"></textarea>
+    </div>
+    <div id="treeMeta" class="meta-strip"></div>
+    <div class="card pad fade" id="treeStage" style="overflow:auto"></div>`;
   }
 
   function radio(group,val,label){
@@ -502,7 +502,11 @@ const SNPTree = (function () {
     // nothing built (the cost notice is up, or the tree is still computing): no text, and no build
     // behind the cost gates of draw()
     ta.value=ST.built ? currentText() : '';
-    if(ti) ti.textContent = ST.format==='mega'?'Pairwise diversity (MEGA)':ST.format==='phylip'?'PHYLIP distance matrix':'Newick';
+    if(ti) ti.textContent = fmtTitle();
+  }
+  function fmtTitle(){
+    const what = ST.format==='mega'?'Pairwise diversity (MEGA)':ST.format==='phylip'?'PHYLIP distance matrix':'Newick tree';
+    return what + ' - for selected region';
   }
   function copyText(){ const ta=document.getElementById('fmtOut'); if(!ta)return; ta.select();
     try{ navigator.clipboard.writeText(ta.value); }catch(e){ document.execCommand('copy'); } }
