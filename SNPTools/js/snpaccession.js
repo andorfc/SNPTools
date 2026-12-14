@@ -1,10 +1,10 @@
 /* =====================================================================
- *  snptrait.js — Accession Explorer = metadata selector ("Line Selector" on maize).
- *  Registers 'snptrait'. Lets the user filter and select samples by
- *  metadata, then hand the selected set to SNPVersity to build a VCF.
+ *  snpaccession.js — Accession Explorer = metadata selector ("Line Selector" on maize).
+ *  Registers 'snpaccession' (old #snptrait links still open it: ROUTE_ALIAS
+ *  in core.js). Lets the user filter and select samples by metadata, then hand the selected set to SNPVersity to build a VCF.
  *
  *  Maize (main): the schema for a family comes from
- *  window.SNPTRAIT_SCHEMA[family], written by build_maize_trait_catalog.py
+ *  window.SNPACCESSION_SCHEMA[family], written by build_maize_trait_catalog.py
  *  into js/zmgrin.catalog.js (family zmgrin2026: panel, subpopulation,
  *  GRIN origin, kernel type and other coded GRIN descriptors; numeric GRIN
  *  traits are filtered by range on their per-accession means). Families
@@ -50,9 +50,14 @@ const TRAIT_SCHEMA = {
 };
 TRAIT_SCHEMA.vert7600 = TRAIT_SCHEMA.vertMRC826 = TRAIT_SCHEMA.vert;   // fusarium family ids
 
-/* Schema lookup: a generated schema (window.SNPTRAIT_SCHEMA[family]) first,
+/* Schema lookup: a generated schema (window.SNPACCESSION_SCHEMA[family]) first,
    then a built-in TRAIT_SCHEMA entry, then a neutral schema — never silently
-   another organism's schema. */
+   another organism's schema. A catalog generated before the rename names it
+   window.SNPTRAIT_SCHEMA; generatedSchemas() reads either. */
+function generatedSchemas(){
+  if (typeof window==='undefined') return {};
+  return Object.assign({}, window.SNPTRAIT_SCHEMA || {}, window.SNPACCESSION_SCHEMA || {});
+}
 const TRAIT_NEUTRAL_SCHEMA = {groupBy:'projTitle', groupLabel:'project', groupOrder:[], groupColors:{}, groupNames:{},
   facets:[['projTitle','Project']], columns:[], search:['id','label','projTitle']};
 function traitFamily(dataset){
@@ -60,7 +65,7 @@ function traitFamily(dataset){
 }
 function traitSchema(dataset){
   const fam = traitFamily(dataset);
-  const gen = (typeof window!=='undefined' && window.SNPTRAIT_SCHEMA) || {};
+  const gen = generatedSchemas();
   if (fam && gen[fam]) return withLineQcFacet(gen[fam], dataset);
   if (fam && TRAIT_SCHEMA[fam]) return withLineQcFacet(TRAIT_SCHEMA[fam], dataset);
   return TRAIT_NEUTRAL_SCHEMA;
@@ -74,12 +79,13 @@ function withLineQcFacet(sc, dataset){
 }
 function traitHasSchema(dataset){
   const fam = traitFamily(dataset);
-  return !!(fam && (((typeof window!=='undefined' && window.SNPTRAIT_SCHEMA) || {})[fam] || TRAIT_SCHEMA[fam]));
+  return !!(fam && (generatedSchemas()[fam] || TRAIT_SCHEMA[fam]));
 }
 
 /* Organism wording. Maize is the default on this branch; Fusarium families keep
    their isolate wording. A deployment can override per family through
-   window.SNPTRAIT_ORGANISM[family] = {kicker, title, one, many, exportBase}. */
+   window.SNPACCESSION_ORGANISM[family] = {kicker, title, one, many, exportBase}
+   (or the former name, window.SNPTRAIT_ORGANISM). */
 const TRAIT_ORGANISM = {
   _default:    {kicker:'LINE SELECTOR',   title:'Explore and select maize lines by metadata and phenotypes', one:'line',    many:'lines',    exportBase:'selected_lines'},
   graminearum: {kicker:'STRAIN SELECTOR', title:'Select Fusarium isolates by metadata', one:'isolate', many:'isolates', exportBase:'selected_strains'},
@@ -87,7 +93,7 @@ const TRAIT_ORGANISM = {
 TRAIT_ORGANISM.vert7600 = TRAIT_ORGANISM.vertMRC826 = TRAIT_ORGANISM.graminearum;
 function traitOrganism(dataset){
   const fam = traitFamily(dataset);
-  const ov = (typeof window!=='undefined' && window.SNPTRAIT_ORGANISM) || {};
+  const ov = (typeof window!=='undefined' && (window.SNPACCESSION_ORGANISM || window.SNPTRAIT_ORGANISM)) || {};
   return Object.assign({}, TRAIT_ORGANISM._default, TRAIT_ORGANISM[fam] || {}, ov[fam] || {});
 }
 function traitUnit(n){ const o = TRAIT.org || TRAIT_ORGANISM._default; return n === 1 ? o.one : o.many; }
@@ -394,7 +400,7 @@ function traitMatchExcept(r, skip){
 function traitVisible(){ return TRAIT.rows.filter(traitMatch); }
 
 /* ================= PAGE ================= */
-SNPToolBox.register('snptrait', { render: renderTrait });
+SNPToolBox.register('snpaccession', { render: renderTrait });
 
 function renderTrait(){
   injectTraitCSS();
@@ -796,7 +802,7 @@ function traitCellRaw(r, c){
   if (c.kind === 'num') return typeof v === 'number' ? v : (v == null || v === '' ? null : +v);
   return v == null ? '' : v;
 }
-function traitCellText(r, c){ return c.kind === 'num' ? traitFmt(traitCellRaw(r, c)) : String(traitCellRaw(r, c)); }
+function traitCellText(r, c){ return c.kind === 'num' ? traitFmt(traitCellRaw(r, c)) : String(facetLabel(c.key, traitCellRaw(r, c))); }   // group codes shown by name, as in the sidebar
 function traitSortRows(items, cols){
   const s = TRAIT.sort; if (!s) return items;
   const c = cols.find(x => x.key === s.key); if (!c) return items;   // its trait range was removed
@@ -1373,7 +1379,7 @@ function traitExportCols(which, stats){
     }
     const out = [];
     specs.forEach(c => {
-      out.push({head:c.label, get:r => traitCellRaw(r, c)});
+      out.push({head:c.label, get:r => c.kind === 'num' ? traitCellRaw(r, c) : facetLabel(c.key, traitCellRaw(r, c))});
       if (stats && traitColRangeable(c)){
         const at = (i, lbl) => out.push({head:`${c.name} ${lbl}`, get:r => { const v = traitRecord(r.id, c.code); return v && typeof v[i] === 'number' ? v[i] : (i === 0 && v ? v[0] : null); }});
         at(0, 'n'); at(2, 'SD'); at(3, 'min'); at(4, 'max');
@@ -1572,8 +1578,8 @@ function escT(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,
 function escAttrT(s){return escT(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 
 function injectTraitCSS(){
-  if(document.getElementById('snptrait-css')) return;
-  const s=document.createElement('style'); s.id='snptrait-css';
+  if(document.getElementById('snpaccession-css')) return;
+  const s=document.createElement('style'); s.id='snpaccession-css';
   s.textContent=`
   .ds-picker{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
   .ds-pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:20px;

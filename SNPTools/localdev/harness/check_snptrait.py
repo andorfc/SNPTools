@@ -6,7 +6,7 @@ res, root = sys.argv[1:3]
 T = json.load(open(res))['snptrait']
 cat = open(f'{root}/js/zmgrin.catalog.js', encoding='utf-8').read()
 fam = json.loads(re.search(r'families\["zmgrin2026"\]\s*=\s*(\{.*?\});\n', cat, re.S).group(1))
-sch = json.loads(re.search(r'SNPTRAIT_SCHEMA\["zmgrin2026"\]\s*=\s*(\{.*?\});', cat, re.S).group(1))
+sch = json.loads(re.search(r'SNPACCESSION_SCHEMA\["zmgrin2026"\]\s*=\s*(\{.*?\});', cat, re.S).group(1))
 rows = [a for p in fam['projects'] for g in p['groups'] for a in g['accessions']]
 val = lambda a, k: a.get(k) if a.get(k) not in (None, '') else 'Unknown'
 bad = 0
@@ -132,6 +132,10 @@ if LQ:
     if WO['hasLineQc'] or 'sampleQC' in WO['facetKeys'] or WO['facetBlock'] or WO['header']['marked'] or any(c['het'] for c in WO['chips']) \
             or WO['carriers']['marked'] or WO['consoleErrors'] or W['consoleErrors'] or 'hetShare' in WO['exports']['csv'][0].split(','):
         bad += 1; print('without js/zmgrin.lineqc.js', {k: WO[k] for k in ('facetKeys', 'facetBlock', 'consoleErrors')}, W['consoleErrors'])
+    P = W.get('panelNames') or {}
+    if not P.get('name') or P.get('cell') != P['name'] or P.get('tableHasCode') or P.get('allHasCode') or not P.get('tableHasName') or not P.get('allHasName'):
+        bad += 1; print('panel column shows the catalog code, not the group name', P)
+    else: print(f"panel column: table cell and table/all downloads show {P['name']!r}, never 'Ames282'")
     print(f"line QC: {exp_counts}; Heterozygous sample -> SNPVersity selects {len(W['versity']['selected'])} lines; ZmG_CH9 marked het ({lq['ZmG_CH9'][0]:.4f}); "
           f"{len(C['marked'])} marked carriers of {C['allele']}; without the file: no facet, no marker, no error")
 print(f'rows={len(rows)} facets={len(sch["facets"])} SSxMAPxDent={len(f)} +iowa={len(fi)} mismatches={bad}')

@@ -42,7 +42,7 @@ modules, loaded in order by `index.html`.
   registers itself with `SNPToolBox.register(id, { render })`.
 - **`js/data.js`** is the data layer. Everything that touches the variant store, the accession
   catalogue, gene models, domains or structures goes through the `Data` object.
-- **Tool modules** (`js/snpversity.js`, `js/snptrait.js`, ...) each own one page and its state.
+- **Tool modules** (`js/snpversity.js`, `js/snpaccession.js`, ...) each own one page and its state.
   A result handed from one tool to another is stored on `S` (`S.treeInput`, `S.impactInput`,
   `S.geoInput`, ...), which is how "Send selection to..." works. `js/snphandoff.js` holds the
   shared hand-off controls (replace or add to SNPVersity's selection).
@@ -77,7 +77,7 @@ vcf/snpv_*.vcf.gz ─► data.js parses it ─► rows ─► SNPVersity table a
     ├── images/                         # MaizeGDB logos
     ├── js/
     │   ├── core.js  data.js  snphandoff.js  snphelp.js
-    │   ├── snpversity.js  snpgwas.js  snptrait.js                    # Visualization & Search
+    │   ├── snpversity.js  snpgwas.js  snpaccession.js                # Visualization & Search
     │   ├── snpimpact.js  snpfunction.js  snpfunction-ontology.js
     │   ├── snpfold.js  snpgeo.js  snpgeo.regions.js                  # Explore & Analyze
     │   ├── snpcompare.js  snptree.js  snpmatrix.js                   # Compare & Relate
@@ -129,7 +129,8 @@ vcf/snpv_*.vcf.gz ─► data.js parses it ─► rows ─► SNPVersity table a
 (a record), `#snpfunction/<gene>`, `#snpfold/<gene>`, `#snpgeo/<gene>`, `#paneffect/<gene>`, `#snpgwas/<dataset id>`,
 and `#snpversity?ds=<set>&chr=<chr>&start=<bp>&end=<bp>`, which runs that region with the current selection.
 Each is a history entry, so Back returns to the previous tool or record; the tab title names the tool and the
-thing shown (`core.js` `setRoute` / `applyRoute`).
+thing shown (`core.js` `setRoute` / `applyRoute`). Former ids still open their tool: `#snptrait` opens Accession
+Explorer, now `#snpaccession` (`ROUTE_ALIAS` in `core.js`).
 
 SNPImpute, SNPDensity and SNPGermplasm are roadmap placeholders and are not in the navigation.
 
@@ -210,7 +211,7 @@ accession catalogue) is kept, so uncommenting them offers them again once their 
 ### Accession catalogue
 
 `js/zmgrin.catalog.js` defines `window.SNP_CATALOG.families.zmgrin2026` (the 933 lines with their
-GRIN accession, panel memberships, subpopulation and origin) and `window.SNPTRAIT_SCHEMA.zmgrin2026`
+GRIN accession, panel memberships, subpopulation and origin) and `window.SNPACCESSION_SCHEMA.zmgrin2026`
 (Accession Explorer's facets); `data/traits/zmgrin2026.traits.json` holds the GRIN trait summaries and the published trait values (`build_published_traits.py`). Sample ids
 (`ZmG_<genotype>`) are the column names in the stores, so a selection maps directly to HDF5 columns.
 

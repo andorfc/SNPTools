@@ -161,6 +161,8 @@ try:
           f"datasets: {sc['release']['lines']} lines, {sc['registry']['entries']} registry entries, {sc['traits']['descriptors']} descriptors, {sc['gwas']['studies']} studies, meta {sc['meta']['seconds']} s")
     check(sc['links']['site'] == f'http://127.0.0.1:{S.port}/' and sc['links']['snpcurate'] == f'http://127.0.0.1:{S.port}/#snpcurate',
           f"permalinks point at this server: {sc['links']['snpcurate']}")
+    check(sc['links'].get('snpaccession') == f'http://127.0.0.1:{S.port}/#snpaccession' and sc['links'].get('snptrait') == sc['links'].get('snpaccession'),
+          f"Accession Explorer link under snpaccession, and under the deprecated snptrait key for one release: {sc['links'].get('snpaccession')}")
     st, res, sc = S.call('snpmaize_line', {'line': 'PI 550473'})
     check(sc.get('ok') and sc['line']['id'] == 'ZmG_B73' and sc['passport']['grin'] == 'PI 550473' and sc['is_nam_founder'] and sc['n_traits'] >= 50
           and sc['line']['line_qc']['class'] == 'I' and any(t['descriptor'] == 'KERNEL-TYPE' and t['label'] == 'Dent' for t in sc['traits']),

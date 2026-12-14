@@ -31,7 +31,7 @@ const ICONS = {
 
 /* ================= TOOL REGISTRY ================= */
 const GROUPS = [
-  {label:'Visualization & Search', tools:['snpversity','snpgwas','snptrait']},
+  {label:'Visualization & Search', tools:['snpversity','snpgwas','snpaccession']},
   {label:'Explore & Analyze', tools:['snpimpact','snpfunction','snpcurate', 'snpfold', 'snpgeo']},
   {label:'Compare & Relate', tools:['snpcompare','snptree']},
   {label:'External plugin', tools:['paneffect','snpapi']},
@@ -46,7 +46,7 @@ const TOOLS = {
   snpversity:{name:'SNPVersity', icon:'dna', color:'#2563eb', cat:'Visualization & Search',
     tag:'Explore variation across lines and populations',
     desc:'Explore extensive variant datasets across maize accessions. Enter a genomic interval, choose accessions, and get a color-coded table plus a downloadable VCF — with allele states, effect annotations, and DNA/protein language-model scores.'},
-  snptrait:{name:'Accession Explorer', icon:'leaf', color:'#1f8a4c', cat:'Visualization & Search',
+  snpaccession:{name:'Accession Explorer', icon:'leaf', color:'#1f8a4c', cat:'Visualization & Search',
     tag:'Explore and select maize lines by passport and trait data',
     desc:'Explore the 933 accessions of the GRIN-linked 2026 release by their metadata and phenotypes from GRIN and published literature. Here, you can filter accessions with checkboxes for categorical traits and ranges for continuous, sort and filter the table like a spreadsheet, choose its columns, download it, and send your selection to SNPVersity. <em>Note</em>: GRIN phenotype scoring was conducted across multiple environments and, in many cases, a given accession was measured only once; these values should be treated only as a general overview.',
     feats:[['search','Search & filter','Filter by panel, subpopulation, origin and/or GRIN or published phenotypes, by category or by range.'],['leaf','GRIN & published traits','Passport and evaluation records from the U.S. National Plant Germplasm System (GRIN), plus phenotypes curated from published papers.'],['compare','Download or hand off','Download the table as CSV, TSV or JSON, or send the selected accessions to SNPVersity.']]},
@@ -163,7 +163,7 @@ function renderNav(){
       <div class="gl">${g.label}</div>
       ${g.tools.map(id=>{
         const t=TOOLS[id]; const active=id===S.tool?'active':'';
-        const _bl={snpgwas:'new',snpversity:'updated',snptrait:'new',snpgeo:'new',snptree:'new',snpcompare:'new',snpimpact:'new',snpfold:'new',snpfunction:'new',snpcurate:'new',snpmatrix:'new',paneffect:'new'}[id]||'soon';
+        const _bl={snpgwas:'new',snpversity:'updated',snpaccession:'new',snpgeo:'new',snptree:'new',snpcompare:'new',snpimpact:'new',snpfold:'new',snpfunction:'new',snpcurate:'new',snpmatrix:'new',paneffect:'new'}[id]||'soon';
         const _bc={new:'#1f8a4c',updated:'#2563eb',demo:'#2563eb',soon:'#c0362c'}[_bl];
         const soon=`<span class="soon" style="color:${_bc};border-color:${_bc}">${_bl}</span>`;
         return `<button class="navitem ${active}" onclick="go('${id}')">
@@ -196,11 +196,16 @@ function setRoute(id, thing, label, query){
   if(location.hash!==h){ try{ location.hash=h; }catch(e){} }
   document.title='Maize SNPToolBox · '+((TOOLS[id]&&TOOLS[id].name)||id)+(label?' · '+label:'');
 }
+/* former tool ids, kept so old links and bookmarks still open their tool (permanent):
+   #snptrait opens Accession Explorer, now #snpaccession */
+const ROUTE_ALIAS = {snptrait:'snpaccession'};
 function parseRoute(h){
   const m=/^#([a-z]+)(?:\/([^?]*))?(?:\?(.*))?$/.exec(h||'');
+  const alias=m&&ROUTE_ALIAS[m[1]]?m[1]:'';
+  if(alias) m[1]=ROUTE_ALIAS[alias];
   if(!m||!TOOLS[m[1]]) return null;
   let thing=''; try{ thing=decodeURIComponent(m[2]||''); }catch(e){ thing=m[2]||''; }
-  return {id:m[1], thing, q:new URLSearchParams(m[3]||'')};
+  return {id:m[1], thing, q:new URLSearchParams(m[3]||''), alias};
 }
 /* set the tool's state from a hash and open the tool; false when the hash names no tool */
 function applyRoute(h){
@@ -222,6 +227,7 @@ function applyRoute(h){
 window.addEventListener('hashchange',()=>{ if(location.hash!==ROUTE.current) applyRoute(location.hash); });
 
 function go(id){
+  id=ROUTE_ALIAS[id]||id;
   S.tool=id; closeMenu(); toggleRail(false);
   ROUTE.current='';                 // the tool's render may write its thing (setRoute); else "#<tool>" below
   document.querySelectorAll('.mg-help.on').forEach(el=>el.classList.remove('on'));   // left the Help page (SNPHelp.open sets it)
@@ -245,7 +251,11 @@ function go(id){
   if(!ROUTE.current){
     // a pasted link to this tool whose thing is still loading (e.g. a SNPVersity region) keeps its hash
     const r=parseRoute(location.hash);
-    if(r&&r.id===id){ ROUTE.current=location.hash; document.title='Maize SNPToolBox · '+TOOLS[id].name; }
+    if(r&&r.id===id){
+      // a former id (ROUTE_ALIAS): show the current one in place, so Back does not land on the old hash again
+      if(r.alias){ try{ history.replaceState(null,'','#'+id+location.hash.slice(1+r.alias.length)); }catch(e){} }
+      ROUTE.current=location.hash; document.title='Maize SNPToolBox · '+TOOLS[id].name;
+    }
     else setRoute(id,'');
   }
   refreshSelChip();
@@ -337,7 +347,7 @@ function attachTT(){}
 /* ================= MENUS / RAIL ================= */
 /* ================= SELECTION CHIP =================
    The top bar shows SNPVersity's selection (S.selected) in every tool and opens the line
-   selector (Accession Explorer as a drawer, TraitDrawer in snptrait.js) on a draft of it. In SNPVersity
+   selector (Accession Explorer as a drawer, TraitDrawer in snpaccession.js) on a draft of it. In SNPVersity
    it is step 3's "Browse & filter lines…"; elsewhere Apply sets the selection SNPVersity will
    query next and a toast offers Undo and a way back to SNPVersity. */
 function refreshSelChip(bump){

@@ -10,6 +10,25 @@ entries in place; they are the record of what each upgrade needed.
 
 ---
 
+## 2026-12-14 · Accession Explorer id is snpaccession
+
+**What changed.** Accession Explorer's internal id, formerly `snptrait`, is now `snpaccession`, to match
+GWAS Explorer (`snpgwas`): the address `#snpaccession`, the module `js/snpaccession.js` (was
+`js/snptrait.js`) and the catalog global `window.SNPACCESSION_SCHEMA` (was `window.SNPTRAIT_SCHEMA`).
+Old `#snptrait` links still open it, permanently. MCP answers carry `links.snpaccession`, and for this
+release also `links.snptrait` with the same URL (`DEPRECATED_LINK_KEYS` in `tools/snpq.py`; drop it in the
+next release). A deployment that sets `window.SNPTRAIT_ORGANISM` keeps working; the new name is
+`window.SNPACCESSION_ORGANISM`.
+
+**What to run.** Nothing: `git pull` brings the regenerated `js/zmgrin.catalog.js`, and the page also
+reads a catalog built before the change. The script tags carry no version, so a browser holding a
+cached older page may need a hard refresh.
+
+**Check.** Open `<site>/#snptrait`: Accession Explorer opens and the address reads `#snpaccession`.
+`snpmaize_datasets` returns `links.snpaccession` (and `links.snptrait`, the same URL).
+
+---
+
 ## 2026-12-10 · GRIN coded scores: every observed code, and ranges on numeric codes
 
 **What changed.** `trait_by_genotype` in `tools/build_snpcurate.py` (used by SNPCurate and by the MCP

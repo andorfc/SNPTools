@@ -5,7 +5,7 @@ All builders are Python 3.8+ standard library unless noted. Outputs mirror `SNPT
 | Script | Output | Inputs |
 |---|---|---|
 | `build_maize_samples.py` | `data/zmgrin2026_samples.tsv` | T0 population members, `grz2023_grin_crosswalk.tsv`, optional `--release-manifest` (vcf_name -> sample_id as written to the release VCFs) and `--extra-samples` (separately called lines) |
-| `build_maize_trait_catalog.py` | `js/zmgrin.catalog.js` (`SNP_CATALOG.families.zmgrin2026`, `SNPTRAIT_SCHEMA.zmgrin2026`), `data/traits/zmgrin2026.traits.json` | samples TSV, T5 passport/geo, T4b trait summary, T4c trait dictionary, crosswalk |
+| `build_maize_trait_catalog.py` | `js/zmgrin.catalog.js` (`SNP_CATALOG.families.zmgrin2026`, `SNPACCESSION_SCHEMA.zmgrin2026`), `data/traits/zmgrin2026.traits.json` | samples TSV, T5 passport/geo, T4b trait summary, T4c trait dictionary, crosswalk |
 | `build_published_traits.py` (openpyxl) | adds published traits to `data/traits/zmgrin2026.traits.json` (`make published-traits`; run after `make catalog`, which rewrites the file) | Mural et al. 2022 Data Files S2 + S3 (doi:10.1093/gigascience/giac080), Khaipho-Burch et al. 2023 S3 Table (doi:10.1371/journal.pgen.1010664) |
 | `build_grin_gwas.py` | `data/gwas/grin2026_fastgwa_<panel>_<trait>.csv`, `data/gwas/grin2026_fastgwa.samples.json`, the four `grin2026_*` entries of `data/gwas/manifest.json` (`make grin-gwas`) | the fastGWA-GLMM FDR export (`fastgwa_final_<Ames282\|WiDiv>/<COB_RED\|KERNEL_YELLOW>_logP3.csv.gz`), `color_phenotypes_by_vcf_sample.tsv` |
 | `build_maize_snpgeo_data.py` | `js/snpgeo.regions.js` (and `data/geo/countries.geo.json`) | Natural Earth admin-0, samples TSV, T5, crosswalk |
@@ -54,7 +54,7 @@ the lines of every copy are combined, and `mergedFrom` lists the other copies. A
 compilations names the compilation too ("via Mural et al. 2022"). The five Mazaheri et al. 2019 stalk traits
 are left out (already in the file as the `-BLUP` descriptors, which the builder tags `study`).
 
-The values sit column-wise in `publishedValues`; `js/snptrait.js` and `tools/snpq.py` expand them on load.
+The values sit column-wise in `publishedValues`; `js/snpaccession.js` and `tools/snpq.py` expand them on load.
 Built 2026-12-07: 156 + 211 traits, 897 + 276 lines, 131,499 values; `published` records the sha256 of
 each source file. Re-running replaces what an earlier run added.
 

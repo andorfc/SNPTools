@@ -44,6 +44,9 @@ check(u['tool'] == 'snpversity' and u['hash'] == '#nosuchtool', f"an unknown has
 g = P['gwas']
 check(g['tool'] == 'snpgwas' and g['active'] == 'tibbscortes2024_nam_asi_intcp' and g['hash'] == '#snpgwas/tibbscortes2024_nam_asi_intcp',
       f"#snpgwas/<id> opens that dataset: active {g['active']}, hash {g['hash']}")
+t = P.get('legacyTrait') or {}
+check(t.get('tool') == 'snpaccession' and t.get('hash') == '#snpaccession' and t.get('grid') and t.get('title') == 'Maize SNPToolBox · Accession Explorer',
+      f"the former #snptrait opens Accession Explorer as #snpaccession: tool {t.get('tool')}, hash {t.get('hash')}, title \"{t.get('title')}\"")
 e = P['errors']
 check(not e, f"no console errors in the scenario ({len(e)})" + (': ' + '; '.join(x[:120] for x in e[:3]) if e else ''))
 print(f'check_permalinks: {bad} failure(s)')

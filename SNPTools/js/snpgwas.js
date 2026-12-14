@@ -2428,7 +2428,7 @@
         defPopoverHTML('gwxIntroHelpBtn', 'gwxIntroHelpPop', 'Dataset details definitions', GRIN_INTRO_DEF_TERMS) +
       '</div>' +
       '<p style="max-width:none;margin-top:6px">Trait: <b>' + escAttr(e.trait) + ' - ' + escAttr(measureShort(e.measure)) + '</b> · Population: <b>' + escAttr(e.population) +
-      '</b> · Source: <b>' + escAttr(e.publication) + '</b> (see <a href="#snptrait">Accession Explorer</a>) · GWAS method: <b>' + escAttr(e.gwasMethod) +
+      '</b> · Source: <b>' + escAttr(e.publication) + '</b> (see <a href="#snpaccession">Accession Explorer</a>) · GWAS method: <b>' + escAttr(e.gwasMethod) +
       '</b>, P values are saddlepoint-corrected (P (SPA)).<br>' +
       grinPhenotypeHTML(e) + '<br>' +
       'Total markers: <b>' + (e.totalMarkers != null ? e.totalMarkers.toLocaleString() : DATA.n.toLocaleString()) + '</b>' +

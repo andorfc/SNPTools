@@ -119,7 +119,7 @@
         </button>
         <div class="menu" id="sendMenu">
           <div class="mh">Move this set into another tool</div>
-          <div class="mi" onclick="go('snptrait')"><span data-ico="leaf"></span> Accession Explorer — Explore &amp; filter accessions</div>
+          <div class="mi" onclick="go('snpaccession')"><span data-ico="leaf"></span> Accession Explorer — Explore &amp; filter accessions</div>
           <div class="mi" onclick="sendToImpact()"><span data-ico="star"></span> SNPImpact — rank variants</div>
           <div class="mi" onclick="sendToCompare()"><span data-ico="compare"></span> SNPCompare — compare accessions</div>
           <div class="mi" onclick="sendToTree()"><span data-ico="tree"></span> SNPTree — build phylogeny tree</div>
@@ -178,7 +178,7 @@
 <!-- Accession Explorer (metadata selector) and SNPGeo (geographic distribution; needs d3 v5,
      loaded above for PanEffect). snpgeo.regions.js must precede snpgeo.js. Both read
      ./data/ at run time: data/geo/*.geo.json and data/traits/<family>.traits.json. -->
-<script src="./js/snptrait.js"></script>
+<script src="./js/snpaccession.js"></script>
 <script src="./js/snpgeo.regions.js"></script>
 <script src="./js/snpgeo.js"></script>
 <script src="./js/snphelp.js"></script>

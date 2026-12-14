@@ -3,10 +3,10 @@
 validate_maize_port.py -- check the maize builder outputs against the fusarium
 example files (structure) and against an independent recomputation (numbers).
 
-  1. Structure: the maize SNP_CATALOG family, SNPTRAIT_SCHEMA, SNPGEO_REGIONS,
+  1. Structure: the maize SNP_CATALOG family, SNPACCESSION_SCHEMA, SNPGEO_REGIONS,
      SNPGEO_COUNTRY_ISO and countries.geo.json have the same container shapes,
      key sets and value types as fusarium js/strains.catalog.js,
-     TRAIT_SCHEMA (js/snptrait.js) and js/snpgeo.regions.js.
+     TRAIT_SCHEMA (fusarium js/snptrait.js) and js/snpgeo.regions.js.
   2. Integrity: every catalogue id is unique, appears in exactly one project, has a
      region record, and matches a sample column of the test VCFs.
   3. Numbers: per-site, per-country counts produced by the fusarium snpgeo.js
@@ -57,7 +57,7 @@ f_cat = js_value(f"{REPO}/fusarium/js/strains.catalog.js", r"window\.SNP_CATALOG
 f_reg = js_value(f"{REPO}/fusarium/js/snpgeo.regions.js", r"window\.SNPGEO_REGIONS\s*=")
 f_iso = js_value(f"{REPO}/fusarium/js/snpgeo.regions.js", r"window\.SNPGEO_COUNTRY_ISO\s*=")
 m_fam = js_value(f"{OUT}/SNPTools/js/zmgrin.catalog.js", r"window\.SNP_CATALOG\.families\[\"zmgrin2026\"\]\s*=")
-m_sch = js_value(f"{OUT}/SNPTools/js/zmgrin.catalog.js", r"window\.SNPTRAIT_SCHEMA\[\"zmgrin2026\"\]\s*=")
+m_sch = js_value(f"{OUT}/SNPTools/js/zmgrin.catalog.js", r"window\.SNPACCESSION_SCHEMA\[\"zmgrin2026\"\]\s*=")
 m_reg = js_value(f"{OUT}/SNPTools/js/snpgeo.regions.js", r"window\.SNPGEO_REGIONS\s*=")
 m_iso = js_value(f"{OUT}/SNPTools/js/snpgeo.regions.js", r"window\.SNPGEO_COUNTRY_ISO\s*=")
 m_geo = json.load(open(f"{OUT}/SNPTools/data/geo/countries.geo.json"))
@@ -86,7 +86,7 @@ check(all(isinstance(a["rep"], int) and isinstance(a["reps"], int) for a in m_ac
 check(all(isinstance(v, str) for a in m_acc for k, v in a.items() if k not in ("rep", "reps", "namFounder")),
       "all maize metadata values are scalar strings (Accession Explorer facet matching is string equality)")
 fsk = trait_schema_js(f"{REPO}/fusarium/js/snptrait.js")
-check(set(m_sch) == fsk, f"SNPTRAIT_SCHEMA keys == fusarium TRAIT_SCHEMA keys ({sorted(fsk)})")
+check(set(m_sch) == fsk, f"SNPACCESSION_SCHEMA keys == fusarium TRAIT_SCHEMA keys ({sorted(fsk)})")
 check(all(isinstance(f, list) and len(f) == 2 for f in m_sch["facets"] + m_sch["columns"]), "facets/columns are [key,label] pairs")
 acc_keys = set().union(*[a.keys() for a in m_acc])
 missing = [k for k in [m_sch["groupBy"]] + [f[0] for f in m_sch["facets"]] + [c[0] for c in m_sch["columns"]] + m_sch["search"]

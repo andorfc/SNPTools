@@ -368,10 +368,17 @@ def scan(st, r, gene=None):
 
 
 # ---------------------------------------------------------------- links
+# Accession Explorer's link key was 'snptrait' until it became 'snpaccession' (2026-12). The old key is
+# sent as well, with the same URL, for one release so MCP clients that read it keep working; then drop it.
+DEPRECATED_LINK_KEYS = {'snpaccession': 'snptrait'}
+
+
 def links_for(site, **routes):
     out = {}
     for k, h in routes.items():
         if h: out[k] = (site or '') + h
+    for k, old in DEPRECATED_LINK_KEYS.items():
+        if k in out: out[old] = out[k]
     return out
 
 
@@ -425,7 +432,7 @@ def t_datasets(args, site):
                   'Line names resolve by id (ZmG_B73), line name (B73), GRIN accession (PI 550473) or genotype id (ZmG:B73).',
                   'Gene records, sequences, expression, GO, QTL and literature live on the MaizeGDB MCP at ' + MAIZEGDB_MCP
                   + '; use it to turn a gene name into a Zm00001eb id, then query Maize SNPToolBox by that id.'],
-        'links': links_for(site, snpversity=route('snpversity'), snpcurate=route('snpcurate'), snptrait=route('snptrait')),
+        'links': links_for(site, snpversity=route('snpversity'), snpcurate=route('snpcurate'), snpaccession=route('snpaccession')),
     }
     if site: out['links']['site'] = site
     return out
@@ -531,7 +538,7 @@ def t_lines(args, site):
     facets = {k: Counter(r.get(k) for r in out_rows).most_common(12) for k in ('subpop', 'country', 'kernel_type', 'panel')}
     out = {'matched': len(out_rows), 'returned': min(limit, len(out_rows)), 'truncated': len(out_rows) > limit,
            'lines': out_rows[:limit], 'facets': {k: [{'value': v, 'lines': n} for v, n in c] for k, c in facets.items()},
-           'links': links_for(site, snptrait=route('snptrait'), snpversity=route('snpversity'))}
+           'links': links_for(site, snpaccession=route('snpaccession'), snpversity=route('snpversity'))}
     if desc:
         out['descriptor'] = descriptor_summary(desc)
         dd = traits()['dictionary'][desc]
@@ -550,7 +557,7 @@ def t_line(args, site):
     tr = [trait_value(k, v) for k, v in sorted((s.get('traits') or {}).items())]
     out = {'line': line_brief(a), 'passport': {PASSPORT_KEY.get(k, k): (panel_name(a.get(k)) if k == 'panel' else a.get(k)) for k in PASSPORT if a.get(k) not in (None, '')},
            'is_nam_founder': bool(a.get('namFounder')), 'traits': tr, 'n_traits': len(tr),
-           'links': links_for(site, snptrait=route('snptrait'), snpcompare=route('snpcompare'), snpversity=route('snpversity'))}
+           'links': links_for(site, snpaccession=route('snpaccession'), snpcompare=route('snpcompare'), snpversity=route('snpversity'))}
     if a.get('grin'): out['links']['grin_search'] = GRIN_SEARCH + a['grin'].replace(' ', '%20')
     reg = [e for e in curate()['entries'] if a['id'] in ((e.get('site') or {}).get('carriers') or {}).get('hom', [])
            or a['id'] in ((e.get('site') or {}).get('carriers') or {}).get('het', [])]

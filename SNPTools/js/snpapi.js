@@ -73,6 +73,7 @@ const SNPApi = (function () {
     ['#snpcurate/SC0001', 'One SNPCurate record'],
     ['#snpcurate/SC0002?lines=ZmG_Mo17', 'A SNPCurate record with chosen lines in its "Your lines" panel'],
     ['#snpgwas/<study id>', 'One GWAS study in GWAS Explorer'],
+    ['#snpaccession', 'Accession Explorer'],
   ];
 
   /* ---- code snippets ---- */
@@ -328,6 +329,8 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
         <div class="hp-tablewrap"><table class="hp-table">
           <thead><tr><th>Link</th><th>Opens</th></tr></thead>
           <tbody>${routeRows}</tbody></table></div>
+        <p>Accession Explorer's link is under <code>snpaccession</code>. Until the next release it is also under its
+          former key, <code>snptrait</code>; read <code>snpaccession</code>.</p>
       </section>
 
       <section id="api-companion" class="hp-sec">

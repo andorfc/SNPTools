@@ -399,7 +399,7 @@ function alleleTT(seq,label){
 /* ---- step 3: the selection, quick picks, and the full selector in a drawer ----
    SNPVersity no longer carries its own browser of the catalogue (it was a list of projects of
    accession chips, a lesser copy of Accession Explorer). "Browse & filter lines…" opens Accession Explorer over the
-   page (TraitDrawer, js/snptrait.js) on a draft of this selection; Apply writes it back. Step 3
+   page (TraitDrawer, js/snpaccession.js) on a draft of this selection; Apply writes it back. Step 3
    keeps the quick jobs: what is selected (count, panel mix, chips), one-click picks, and a
    pasted or uploaded list (below). */
 let accShowAll=false;               // show every selected chip, not the first ACC_CHIPS
@@ -449,7 +449,7 @@ function renderAccPicker(){
 }
 /* The drawer: Accession Explorer on a draft of the selection. */
 function openLineSelector(){
-  if(typeof TraitDrawer==='undefined'){ go('snptrait'); return; }
+  if(typeof TraitDrawer==='undefined'){ go('snpaccession'); return; }
   TraitDrawer.open({dataset:S.dataset, selected:[...S.selected], title:'Choose accessions for SNPVersity',
     onApply:ids=>{
       const before=new Set(S.selected);

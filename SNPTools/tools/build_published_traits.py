@@ -42,7 +42,7 @@ Every trait has `studyDoi` from STUDY_DOIS (a study without one stops the build)
 
 The values are stored column-wise, once per trait, in the side-file's `publishedValues` block:
 {"samples": [sample ids], "traits": {code: {"i": [sample index], "v": [value]}}}, rounded to 6
-significant digits. The readers (js/snptrait.js, tools/snpq.py) expand each value into the
+significant digits. The readers (js/snpaccession.js, tools/snpq.py) expand each value into the
 sample's `traits` as [1, value, null, value, value], the record of the other published traits
 (one value per line: n_obs 1, sd null). `published` lists the compilations, with the sha256 of
 each source file.

@@ -84,7 +84,7 @@ async function until(site, expr, ms = 8000){
             defaultDataset: $('S.dataset')};   // initial release: zmgrin2026_imp only (MaizeGDB 2026 commented out)
 
   /* ---------- Accession Explorer ---------- */
-  $('S.dataset="zmgrin2026_imp"; go("snptrait")');
+  $('S.dataset="zmgrin2026_imp"; go("snpaccession")');
   const T = R.snptrait = {};
   T.header = $('document.querySelector("#page h2").textContent');
   T.schemaGroupBy = $('TRAIT.schema.groupBy'); T.hasMeta = $('TRAIT.hasMeta'); T.rows = $('TRAIT.rows.length');
@@ -129,7 +129,7 @@ async function until(site, expr, ms = 8000){
   /* the Send dialog, as in GWAS Explorer: replace pre-ticked; "add" keeps SNPVersity's
      selection (here 5 lines Accession Explorer has not selected, so add and replace differ) and adds
      the Accession Explorer lines to it */
-  $('go("snptrait"); S.selected=new Set(Data.accessionsFor("zmgrin2026_imp").map(a=>a.id).filter(id=>!TRAIT.selected.has(id)).slice(0,5)); traitRenderRunbar()');
+  $('go("snpaccession"); S.selected=new Set(Data.accessionsFor("zmgrin2026_imp").map(a=>a.id).filter(id=>!TRAIT.selected.has(id)).slice(0,5)); traitRenderRunbar()');
   T.dialogBefore = {versity: $('[...S.selected].sort()'), trait: $('[...TRAIT.selected].sort()'),
                     button: $('[...document.querySelectorAll("#traitRunbar button")].map(b=>b.textContent.trim()).find(t=>/SNPVersity/.test(t))')};
   $('[...document.querySelectorAll("#traitRunbar button")].find(b=>/SNPVersity/.test(b.textContent)).click()');
@@ -144,7 +144,7 @@ async function until(site, expr, ms = 8000){
                   banner: $('(document.getElementById("inboundBanner")||{}).textContent||""').replace(/\s+/g, ' ').trim().slice(0, 300)};
   /* A family without a generated schema falls back to the neutral schema: no listed dataset
      lacks one while only the GRIN-linked set is offered, so the MaizeGDB 2026 case is off.
-  $('S.dataset="mgdb2026_hq"; go("snptrait")');
+  $('S.dataset="mgdb2026_hq"; go("snpaccession")');
   T.mgdb2026 = {groupBy: $('TRAIT.schema.groupBy'), facets: $('TRAIT.schema.facets.map(f=>f[0])'), rows: $('TRAIT.rows.length'), header: $('document.querySelector("#page h2").textContent')};
   */
 
@@ -155,7 +155,7 @@ async function until(site, expr, ms = 8000){
   {
     const Q = R.step3 = {};
     // the Accession Explorer page's own selection, which the drawer must leave alone
-    $('go("snptrait"); traitClearFacets(); TRAIT.q=""; TRAIT.onlySel=false; TRAIT.selected=new Set(["ZmG_B73"]); traitRenderTable()');
+    $('go("snpaccession"); traitClearFacets(); TRAIT.q=""; TRAIT.onlySel=false; TRAIT.selected=new Set(["ZmG_B73"]); traitRenderTable()');
     Q.pageSel = $('[...TRAIT.selected]');
     $('S.selected=new Set(Data.defaultSelectionFor("zmgrin2026_imp")); go("snpversity")'); await site.wait(100);
     Q.before = $('[...S.selected].sort()');
@@ -185,7 +185,7 @@ async function until(site, expr, ms = 8000){
     Q.reopenFilters = $('[...(TRAIT.facets.subpop||[])]');
     $('traitSelectGroup("WiDiv",true); document.dispatchEvent(new window.KeyboardEvent("keydown",{key:"Escape"}))');
     Q.afterCancel = {selected: $('[...S.selected].sort()'), closed: $('!document.getElementById("traitDrawer")')};
-    $('go("snptrait")');
+    $('go("snpaccession")');
     Q.pageAfter = {selected: $('[...TRAIT.selected]'), filtered: $('Object.values(TRAIT.facets).some(x=>x.size)')};
     // a pasted list: GRIN accession numbers and line names resolve
     $('go("snpversity")'); await site.wait(100);
@@ -209,7 +209,7 @@ async function until(site, expr, ms = 8000){
                  toast: $('document.getElementById("snpToast").textContent').replace(/\s+/g, ' ').trim()};
     $('[...document.querySelectorAll("#snpToast button.act")].find(b=>b.textContent==="Undo").click()');
     C.undone = {n: $('S.selected.size'), chip: $('document.getElementById("selChipN").textContent')};
-    $('go("snptrait")');
+    $('go("snpaccession")');
     $('document.getElementById("selChip").click()');
     C.onTrait = {grids: $('document.querySelectorAll("#traitGrid").length'), pageSetAside: $('!document.querySelector("#page #traitGrid")')};
     $('TraitDrawer.close(false)');
@@ -521,7 +521,7 @@ async function until(site, expr, ms = 8000){
     const F = R.fixes = {};
     const php = name => s6.log.filter(x => x.url === name).length;
     // (a) Accession Explorer "Random %" with no line visible: no error, selection untouched
-    $r('S.dataset="zmgrin2026_imp"; go("snptrait"); TRAIT.selected=new Set(["ZmG_B73"]); TRAIT.q="no-line-matches-this"; traitRenderTable()');
+    $r('S.dataset="zmgrin2026_imp"; go("snpaccession"); TRAIT.selected=new Set(["ZmG_B73"]); TRAIT.q="no-line-matches-this"; traitRenderTable()');
     F.traitRandomEmpty = $r(`(()=>{ let threw=null; try{ traitRandom(.05); }catch(e){ threw=String(e.message||e); }
       return {visible:traitVisible().length, threw, selected:[...TRAIT.selected]}; })()`);
     $r('TRAIT.q=""; TRAIT.selected=new Set(); traitRenderTable()');
@@ -792,7 +792,7 @@ async function until(site, expr, ms = 8000){
   {
     const lineqc = async (root) => {
       const s = await openSite(root); const $l = s.$eval, L = {};
-      $l('S.dataset="zmgrin2026_imp"; go("snptrait")');
+      $l('S.dataset="zmgrin2026_imp"; go("snpaccession")');
       L.facetKeys = $l('TRAIT.schema.facets.map(f=>f[0])');
       L.counts = $l('JSON.parse(JSON.stringify(facetCounts(traitVisible()))).sampleQC||null');
       L.facetBlock = $l(`!!document.querySelector('[data-facet="sampleQC"]')`);
@@ -805,6 +805,13 @@ async function until(site, expr, ms = 8000){
       L.exports = await $l(`(async()=>{ const o={}, orig=URL.createObjectURL; let last=null; URL.createObjectURL=b=>{ last=b; return 'blob:harness'; };
         try{ traitExport('csv'); o.csv=(await last.text()).split('\\n'); traitExport('json'); o.json=JSON.parse(await last.text()); }
         finally{ URL.createObjectURL=orig; } return o; })()`);
+      // the panel column shows the group's name (never the catalog code "Ames282") in the table cell and the table/all downloads
+      L.panelNames = await $l(`(async()=>{ const o={}, orig=URL.createObjectURL; let last=null; URL.createObjectURL=b=>{ last=b; return 'blob:harness'; };
+        const r=TRAIT.rows.find(x=>x.panel==='Ames282'); o.cell=r?traitCellText(r, traitColSpec('panel')):null; o.name=TRAIT.schema.groupNames.Ames282;
+        try{ traitExport('csv',{rows:'all',cols:'table'}); o.table=await last.text(); traitExport('tsv',{rows:'all',cols:'all'}); o.all=await last.text(); }
+        finally{ URL.createObjectURL=orig; }
+        o.tableHasCode=o.table.includes('Ames282'); o.allHasCode=o.all.includes('Ames282'); o.tableHasName=o.table.includes(o.name); o.allHasName=o.all.includes(o.name);
+        delete o.table; delete o.all; return o; })()`);
       $l('traitSendToVersity()'); await s.wait(300);
       L.versity = {tool: $l('S.tool'), selected: $l('[...S.selected].sort()')};
       L.header = await $l(`(async()=>{ const ids=[...S.selected]; const r=await Data.queryVariants('zmgrin2026_imp','chr4',43430007,43438753,ids);
@@ -1136,6 +1143,9 @@ async function until(site, expr, ms = 8000){
     $p(`location.hash='#snpgwas/tibbscortes2024_nam_asi_intcp'`);
     for (let i = 0; i < 50; i++){ await s16.wait(200); if ($p(`SNPToolBox.registry.snpgwas.activeEntryId()==='tibbscortes2024_nam_asi_intcp' && location.hash.indexOf('/')>0`)) break; }
     P.gwas = $p(`({tool:S.tool, active:SNPToolBox.registry.snpgwas.activeEntryId(), hash:location.hash, title:document.title})`);
+    // the former id: an old #snptrait link opens Accession Explorer and the hash becomes #snpaccession
+    $p(`location.hash='#snptrait'`); await s16.wait(400);
+    P.legacyTrait = $p(`({tool:S.tool, hash:location.hash, title:document.title, grid:!!document.getElementById('traitGrid')})`);
     P.errors = s16.errors.filter(e => !/favicon/.test(e));
     s16.window.close(); }
 
