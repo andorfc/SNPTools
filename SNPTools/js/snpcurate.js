@@ -329,7 +329,7 @@
         <tr><td>Homozygous for the reference allele</td><td class="num"><b>${fmt(t.ref.mean)}</b>${u} <span class="muted">(n = ${t.ref.n.toLocaleString()})</span></td></tr></tbody></table>`;
     }
     return head + `<table class="cur-mini cur-trait"><thead><tr><th>${esc(t.name)}</th><th class="num">Homozygous alternate</th></tr></thead><tbody>${(t.codes||[]).map(c=>
-      `<tr><td>${esc(c.label)} <span class="muted">(${esc(c.code)})</span></td><td class="num">${c.alt.toLocaleString()} of ${c.lines.toLocaleString()}${pct(c.alt,c.lines)}</td></tr>`).join('')}</tbody></table>`;
+      `<tr><td>${esc(c.label)}${(String(c.label)===String(c.code)||String(c.label).startsWith(c.code+' '))?'':` <span class="muted">(${esc(c.code)})</span>`}</td><td class="num">${c.alt.toLocaleString()} of ${c.lines.toLocaleString()}${pct(c.alt,c.lines)}${c.het?` <span class="muted">+ ${c.het.toLocaleString()} het</span>`:''}</td></tr>`).join('')}</tbody></table>`;
   }
 
   /* ---------- hand-offs ---------- */

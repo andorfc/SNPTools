@@ -475,12 +475,27 @@ def descriptor_summary(desc):
     return out
 
 
+def code_number(code):
+    """A coded value as a number when the code is one (the 1-9 disease scores), else None."""
+    try: return float(code)
+    except (TypeError, ValueError): return None
+
+
 def t_lines(args, site):
     limit = arg_int(args, 'limit', 50, 1, CAPS['max_list'])
     q = str(args.get('query') or '').strip()
     desc = find_descriptor(args['trait']) if args.get('trait') else None
     tval = args.get('trait_value')
     tmin, tmax = arg_float(args, 'trait_min'), arg_float(args, 'trait_max')
+    ranged = tmin is not None or tmax is not None
+    if ranged and not desc: raise QueryError('trait_min and trait_max need a trait.', 'invalid_params')
+    if ranged and traits()['dictionary'][desc].get('scale') != 'numeric':
+        # A coded descriptor takes a range when its codes are numbers (GRAY-LEAF-SPOT, 1-9); a nominal one
+        # (KERNEL-TYPE: D, F, P ...) cannot, and silently returning every line would read as a match.
+        if traits()['dictionary'][desc].get('scale') != 'ordinal_or_nominal_coded' or not any(
+                code_number(v[1]) is not None for s in traits()['samples'].values() for k, v in (s.get('traits') or {}).items() if k == desc and v):
+            raise QueryError(f'{desc} is not on a numeric scale, so trait_min / trait_max do not apply; use trait_value with a code or label '
+                             '(calling with the trait alone lists them).', 'invalid_params')
     if str(args.get('panel') or '').strip().lower() == 'ames282': args = dict(args, panel='MAP')   # the catalog's name, still accepted
     panel = arg_enum(args, 'panel', ['NAM', 'MAP', 'WiDiv'])
     filters = {k: str(args[k]).strip() for k in ('subpop', 'country', 'kernel_type', 'improvement', 'era', 'species', 'state') if args.get(k)}
@@ -503,7 +518,10 @@ def t_lines(args, site):
             if d.get('scale') == 'numeric':
                 x = tv[1]
                 if x is None or (tmin is not None and x < tmin) or (tmax is not None and x > tmax): continue
-            elif tval is not None:
+            elif ranged:
+                x = code_number(tv[1])
+                if x is None or (tmin is not None and x < tmin) or (tmax is not None and x > tmax): continue
+            if tval is not None and d.get('scale') != 'numeric':
                 lab = (d.get('codes') or {}).get(str(tv[1]), '')
                 tl, ll = norm_key(tval), norm_key(lab)       # code, label, or a label the value abbreviates (Pop / Popcorn, Red / Red / uniform)
                 if tl != norm_key(tv[1]) and tl != ll and not ll.startswith(tl + ' ') and not (len(ll) >= 3 and tl.startswith(ll)): continue

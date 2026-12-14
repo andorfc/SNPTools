@@ -31,6 +31,7 @@ JOBS ?= 4
 
 .PHONY: help samples catalog published-traits grin-gwas trait-groups regions geo-layers store site-qc site-qc-hq site-qc-check score-cal curate sites-split local-store local-hq-store start stop test
 help:
+	@echo "After a git pull on a deployed instance: read UPGRADING.md for the rebuilds a change needs before it is live."
 	@echo "samples     data/zmgrin2026_samples.tsv       (T0= CROSSWALK= [RELEASE_MANIFEST=] [EXTRA_SAMPLES=])"
 	@echo "catalog     js/zmgrin.catalog.js + data/traits (T5= T4B= T4C= CROSSWALK=); then run published-traits"
 	@echo "published-traits  add the Mural 2022 + Khaipho-Burch 2023 published traits to data/traits (MURAL_S2= MURAL_S3= KB_S3=; needs openpyxl); then trait-groups"

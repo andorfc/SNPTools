@@ -226,9 +226,19 @@ for e in src['entries']:
                 t[key] = (len(xs), sum(xs) / len(xs) if xs else None)
             x['trait'] = ('numeric', d.get('unit') or '', t)
         else:
-            x['trait'] = ('coded', None, [(code, lab, sum(1 for s in G if val(s) and str(val(s)[1]) == str(code)),
-                                         sum(1 for s, v in G.items() if v == 2 and val(s) and str(val(s)[1]) == str(code)))
-                                        for code, lab in d['codes'].items() if any(val(s) and str(val(s)[1]) == str(code) for s in G)])
+            # every observed code, with or without a GRIN label (GRAY-LEAF-SPOT labels only 2, 5, 8, 9 of 1-9)
+            seen = {str(val(s)[1]) for s in G if val(s) and val(s)[1] is not None}
+            labs = {str(k): v for k, v in d['codes'].items()}
+            def numeric(c):
+                try: float(c); return True
+                except ValueError: return False
+            codes = sorted(seen, key=float) if all(numeric(c) for c in seen) else [c for c in labs if c in seen] + sorted(seen - set(labs))
+            x['trait'] = ('coded', None, [(c, labs.get(c, c), sum(1 for s in G if val(s) and str(val(s)[1]) == c),
+                                          sum(1 for s, v in G.items() if v == 2 and val(s) and str(val(s)[1]) == c),
+                                          sum(1 for s, v in G.items() if v == 1 and val(s) and str(val(s)[1]) == c))
+                                         for c in codes])
+            check(sum(t[2] for t in x['trait'][2]) == sum(1 for s in G if val(s) and val(s)[1] is not None),
+                  f"{e['id']} {e['symbol']}: the {e['grin_descriptor']} table counts every scored line")
     if cls == 'missense' and ent:
         gc, glo, ghi = GENES[target]
         pool = []
@@ -255,7 +265,7 @@ for e in src['entries']:
         if kind == 'numeric':
             ok = ok and all(s['trait'][k]['n'] == t[k][0] and (t[k][1] is None or abs(s['trait'][k]['mean'] - t[k][1]) < 1e-3) for k in ('ref', 'alt'))
         else:
-            ok = ok and [(c['code'], c['label'], c['lines'], c['alt']) for c in s['trait']['codes']] == t
+            ok = ok and [(c['code'], c['label'], c['lines'], c['alt'], c['het']) for c in s['trait']['codes']] == t
     check(ok, f"{e['id']} {e['symbol']:<15} data: {het}/{hom} {x['qc']}, {label}{' ' + x['sub'] if x['sub'] else ''}, priority {x['priority']} ({comb}), "
               f"{len(homs) + len(hets)} carriers{', rank pool ' + str(x['pool']) if 'pool' in x else ''}")
 

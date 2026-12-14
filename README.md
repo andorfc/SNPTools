@@ -325,6 +325,10 @@ installed (it never replaces a store larger than 50 MB unless `FORCE=1`).
 
 ### Deployment
 
+**Updating an existing instance?** After every `git pull`, read
+[`SNPTools/UPGRADING.md`](SNPTools/UPGRADING.md): it lists the rebuilds and redeploys that a change
+needs before it is live (generated files such as `js/snpcurate.data.js` are not rebuilt by git).
+
 1. Put `SNPTools/` under the web root.
 2. Install the stores in `hdf5/grin2026/`, the matrices in `distance/zmgrin2026/` and the data files.
    Run `make site-qc` where the stores are (or copy their `.siteqc.h5` sidecars with them): it writes

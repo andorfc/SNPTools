@@ -215,13 +215,25 @@ def trait_by_genotype(desc, gt, traits):
             xs = [val(sid)[1] for sid, g in gt.items() if g == code and val(sid) and val(sid)[1] is not None]
             out[key] = {'n': len(xs), 'mean': round(float(np.mean(xs)), 4) if xs else None}
     else:
-        rows = []
-        for code, label in (d.get('codes') or {}).items():
-            lines = [sid for sid in gt if val(sid) and str(val(sid)[1]) == str(code)]
-            if lines:
-                rows.append({'code': code, 'label': label, 'lines': len(lines), 'alt': sum(gt[s] == 2 for s in lines)})
-        out['codes'] = rows
+        # Every observed code, labelled or not: GRIN labels only some steps of an ordinal scale (GRAY-LEAF-SPOT
+        # labels 2, 5, 8 and 9 of 1-9), and lines scored 3, 4, 6 or 7 belong in the table too. An unlabelled
+        # code is its own label, as in descriptor_summary.
+        labels = {str(k): v for k, v in (d.get('codes') or {}).items()}
+        by_code = {}
+        for sid in gt:
+            v = val(sid)
+            if v and v[1] is not None: by_code.setdefault(str(v[1]), []).append(sid)
+        order = list(labels) + sorted(c for c in by_code if c not in labels)
+        if all(is_number(c) for c in by_code): order.sort(key=float)
+        out['codes'] = [{'code': c, 'label': labels.get(c, c), 'lines': len(by_code[c]),
+                         'alt': sum(gt[s] == 2 for s in by_code[c]), 'het': sum(gt[s] == 1 for s in by_code[c])}
+                        for c in order if c in by_code]
     return out
+
+
+def is_number(s):
+    try: float(s); return True
+    except ValueError: return False
 
 
 def build(root):

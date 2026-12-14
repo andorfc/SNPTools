@@ -174,6 +174,17 @@ try:
     st, res, sc = S.call('snpmaize_lines', {'trait': 'Kernel Type', 'trait_value': 'Flint', 'panel': 'MAP', 'limit': 200})
     check(sc.get('ok') and sc['matched'] > 0 and all(l['trait']['label'] == 'Flint' and 'MAP' in l['panels'] for l in sc['lines']),
           f"lines: coded descriptor by label + panel: {sc.get('matched')} Flint lines in MAP")
+    # a range on a coded score with numeric codes (GRAY-LEAF-SPOT 1-9) filters by the code; GRIN labels only 2, 5, 8, 9
+    tr = json.load(open(os.path.join(root, 'data', 'traits', 'zmgrin2026.traits.json'), encoding='utf-8'))
+    gls = {sid: float(s['traits']['GRAY-LEAF-SPOT'][1]) for sid, s in tr['samples'].items() if (s.get('traits') or {}).get('GRAY-LEAF-SPOT')}
+    want = sorted(sid for sid, x in gls.items() if 4 <= x <= 7)
+    st, res, sc = S.call('snpmaize_lines', {'trait': 'GRAY-LEAF-SPOT', 'trait_min': 4, 'trait_max': 7, 'limit': 200})
+    check(sc.get('ok') and sorted(l['id'] for l in sc['lines']) == want and sc['matched'] < len(gls),
+          f"lines: GRAY-LEAF-SPOT 4-7 is a range on the coded score: {sc.get('matched')} of {len(gls)} scored lines, = {len(want)} from the traits file")
+    st, res, sc = S.call('snpmaize_lines', {'trait': 'KERNEL-TYPE', 'trait_min': 2})
+    check(res.get('isError') and sc['error']['code'] == 'invalid_params', 'lines: a range on a nominal descriptor (KERNEL-TYPE) is invalid_params, not every line')
+    st, res, sc = S.call('snpmaize_lines', {'trait_min': 2})
+    check(res.get('isError') and sc['error']['code'] == 'invalid_params', 'lines: trait_min without a trait is invalid_params')
     st, res, sc = S.call('snpmaize_lines', {'query': 'Mo17'})
     check(sc.get('ok') and sc['lines'] and sc['lines'][0]['id'] == 'ZmG_MO17', f"lines: query Mo17 puts Mo17 first ({sc.get('matched')} matched)")
     st, res, sc = S.call('snpmaize_curated', {'id': 'SC0001'})
@@ -264,6 +275,11 @@ try:
         check(sc.get('ok') and sc['carriers']['alt_hom']['n'] == 7 and sc['carriers']['alt_hom']['lines'] == [] and sc['by_subpop'][0]['subpop'] == 'Z.parviglumis'
               and sc['by_subpop'][0]['alt_allele_freq'] == 1.0 and sc['trait_by_genotype']['descriptor'] == 'KERNEL-TYPE' and 'codes' in sc['trait_by_genotype'],
               f"carriers by chr:pos with limit 0 and a coded trait: {sc.get('carriers', {}).get('alt_hom', {}).get('n')} hom, top subpop {sc.get('by_subpop', [{}])[0]}")
+        st, res, sc = S.call('snpmaize_carriers', {'site': 'chr4:46648374', 'trait': 'GRAY-LEAF-SPOT', 'limit': 0})
+        rows = (sc.get('trait_by_genotype') or {}).get('codes') or []
+        check(sc.get('ok') and sum(r['lines'] for r in rows) == len(gls) and [r['code'] for r in rows] == sorted({r['code'] for r in rows}, key=float)
+              and all('het' in r for r in rows) and {'3', '4', '6', '7'} <= {r['code'] for r in rows},
+              f"carriers: the GRAY-LEAF-SPOT table counts every scored line, unlabelled codes too: {sum(r['lines'] for r in rows)} of {len(gls)}, codes {[r['code'] for r in rows]}")
         st, res, sc = S.call('snpmaize_carriers', {'site': 'chr4:46648375'})
         check(res.get('isError') and sc['error']['code'] == 'not_found' and 'Nearby' in sc['error']['message'], 'carriers at a position with no site: not_found with nearby sites')
         st, res, sc = S.call('snpmaize_alleles', {'founders': True, 'sites': ['SC0001', 'chr4:46652277:C:T', 'SC9999']})
