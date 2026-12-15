@@ -312,7 +312,7 @@ const SNPHelp = (function () {
       ['Branch length', 'Distance assigned to a tree edge from the pairwise IBS distance calculation.'],
       ['Newick', 'Compact parenthetical text format for tree topology and branch lengths.'],
       ['MEGA pairwise format', 'Distance-matrix text format that can be imported by MEGA software.'],
-      ['PHYLIP', 'Fixed-layout distance-matrix format used by many phylogenetic programs.'],
+      ['PHYLIP', 'Fixed-layout distance-matrix format used by many phylogenetic programs. SNPTree and the API write full line IDs (relaxed PHYLIP), which FastME, ape and phangorn read; strict 10-character readers need the names shortened.'],
       ['Local phylogeny', 'A distance tree describing similarity in the selected genomic interval; it should not automatically be interpreted as a whole-genome species tree.'],
     ]},
     { tool:'SNPFold', color:'#be185d', items:[

@@ -121,11 +121,13 @@ const SNPTree = (function () {
   }
   const safeName = s => /[\s(),:;']/.test(s) ? "'" + String(s).replace(/'/g,"''") + "'" : s;
 
+  /* Relaxed PHYLIP: the full line id, then the distances. Cutting ids to 10 characters (strict PHYLIP)
+     gave 26 of the 933 GRIN-linked lines a shared name (nine ZmG_C_Ames..., three ZmG_ILLINO...), which
+     no reader can tell apart. FastME, ape and phangorn read the relaxed form; the API writes it too. */
   function phylip(M, labels){
     let out = ' ' + labels.length + '\n';
     for (let i=0;i<labels.length;i++){
-      let name = labels[i].slice(0,10).padEnd(10,' ');
-      out += name + '  ' + M[i].map(v=>v.toFixed(5)).join(' ') + '\n';
+      out += labels[i] + '  ' + M[i].map(v=>v.toFixed(5)).join(' ') + '\n';
     }
     return out;
   }
