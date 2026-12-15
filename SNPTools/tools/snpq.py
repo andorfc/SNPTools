@@ -430,7 +430,7 @@ def t_datasets(args, site):
                  'grin_descriptors': sorted({g['grinDescriptor'] for g in gwas_manifest() if g.get('grinDescriptor')}),
                  'thresholds': list(GWAS_THRESHOLDS)},
         'tools': ['snpmaize_datasets', 'snpmaize_lines', 'snpmaize_line', 'snpmaize_variants', 'snpmaize_gene', 'snpmaize_carriers',
-                  'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_genotypes', 'snpmaize_gwas'],
+                  'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_genotypes', 'snpmaize_structure', 'snpmaize_gwas'],
         'caps': CAPS,
         'notes': ['Genotypes: 0/0 ref, 1/0 het, 1/1 alt; the Imputed set has no missing calls, the High Quality set may.',
                   'Line names resolve by id (ZmG_B73), line name (B73), GRIN accession (PI 550473) or genotype id (ZmG:B73).',
@@ -1202,6 +1202,262 @@ def t_tree(args, site):
     return out
 
 
+# ---------------------------------------------------------------- protein structure (mirrors js/snpfold.js)
+STRUCT_SOURCES = (('alphafold', 'AlphaFold2'), ('boltz', 'Boltz2'), ('esmfold', 'ESMFold'))   # 'best' tries them in this order
+SS_LABEL = {'H': 'α-helix', 'E': 'β-strand', 'C': 'loop / coil'}
+IUPRED_DIR, IUPRED_DATE, IUPRED_MAX_ISOFORM = 'data/B73_iupred2a_data_28april2026', '2026-04-28', 20
+AA3 = {'ALA': 'A', 'ARG': 'R', 'ASN': 'N', 'ASP': 'D', 'CYS': 'C', 'GLN': 'Q', 'GLU': 'E', 'GLY': 'G', 'HIS': 'H', 'ILE': 'I',
+       'LEU': 'L', 'LYS': 'K', 'MET': 'M', 'PHE': 'F', 'PRO': 'P', 'SER': 'S', 'THR': 'T', 'TRP': 'W', 'TYR': 'Y', 'VAL': 'V',
+       'TER': '*', 'SEC': 'U'}
+SITE_PROGRAM_NAME = {'CDD': 'Conserved Domains Database', 'PIRSR': 'PIR Site Rules', 'SFLD': 'Structure–Function Linkage Database'}
+
+
+def load_structure(gene, pref='best'):
+    """structure-<gene>.js of the first source that has it (SNPFold's order) -> (source key, label, struct dict) or None.
+    Only the SNPFOLD_STRUCT line is parsed; the PDB text beside it is not needed here."""
+    for key, label in STRUCT_SOURCES:
+        if pref not in ('best', key): continue
+        path = os.path.join(ROOT, 'data', 'structures', key, f'structure-{gene}.js')
+        if not os.path.isfile(path): continue
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                m = re.match(r'\s*(?:window\.)?SNPFOLD_STRUCT\[["\']' + re.escape(gene) + r'["\']\]\s*=\s*(\{.*\})\s*;?\s*$', line)
+                if m: return key, label, json.loads(m.group(1))
+    return None
+
+
+def plddt_band(b): return 'Very high' if b >= 90 else 'Confident' if b >= 70 else 'Low' if b >= 50 else 'Very low'
+
+
+def load_iupred(gene, length):
+    """IUPred2A disorder and ANCHOR2 of the isoform whose length matches the structure, else the first found (as SNPFold)."""
+    fallback = None
+    for i in range(1, IUPRED_MAX_ISOFORM + 1):
+        iso = f'P{i:03d}'
+        path = os.path.join(ROOT, IUPRED_DIR, f'{gene}_{iso}_iupred2a_results_{IUPRED_DATE}.txt')
+        if not os.path.isfile(path): continue
+        dis, anc = [], []
+        for line in open(path, encoding='utf-8', errors='replace'):
+            if not line.strip() or line[0] == '#': continue
+            f = line.rstrip('\n').split('\t')
+            if len(f) < 4: continue
+            dis.append(num(f[2])); anc.append(num(f[3]))
+        if not dis: continue
+        hit = {'isoform': iso, 'disorder': dis, 'anchor2': anc}
+        if fallback is None: fallback = hit
+        if length and len(dis) == length: return hit
+    return fallback
+
+
+def load_sites(gene, length):
+    """InterProScan sites of the gene: data/sites/by_gene/<gene>.tsv when the split is installed, else the rows of
+    data/results.sites.tsv for the gene. The isoform whose seq_length matches the structure, else the one with most rows."""
+    split = os.path.join(ROOT, 'data', 'sites', 'by_gene')
+    if os.path.isfile(os.path.join(split, 'MANIFEST.json')):
+        src = os.path.join(split, gene + '.tsv')
+    else:
+        src = os.path.join(ROOT, 'data', 'results.sites.tsv')
+    if not os.path.isfile(src): return None
+    by_iso = OrderedDict()
+    with open(src, encoding='utf-8', errors='replace') as fh:
+        for line in fh:
+            if not line.startswith(gene + '_'): continue
+            f = line.rstrip('\n').split('\t')
+            if len(f) < 12: continue
+            m = re.match(r'^(.*)_([A-Za-z]\d+)$', f[0])
+            if not m or m.group(1) != gene: continue
+            try:
+                row = {'length': int(f[2]), 'program': (re.match(r'^([A-Za-z]+)', f[3]) or [None, f[3]])[1], 'analysis': f[3],
+                       'signature': f[4], 'site_start': int(f[9]), 'site_end': int(f[10]), 'residue': f[8],
+                       'description': re.sub(r'^null:\s*', '', f[11].strip(), flags=re.I)}
+            except ValueError:
+                continue
+            by_iso.setdefault(m.group(2), []).append(row)
+    best_iso = best = None
+    for iso, rows in by_iso.items():
+        if length and rows and rows[0]['length'] == length: best_iso, best = iso, rows; break
+        if best is None or len(rows) > len(best): best_iso, best = iso, rows
+    if not best: return None
+    by_res = {}
+    for r in best:
+        for p in range(r['site_start'], r['site_end'] + 1): by_res.setdefault(p, []).append(r)
+    return {'isoform': best_iso, 'rows': best, 'by_residue': by_res}
+
+
+def gene_model(chrom, gene):
+    """The gene's CDS model from data/genemodels/by_chr/<chr>.json (SNPImpact's), or None when not installed."""
+    path = os.path.join(ROOT, 'data', 'genemodels', 'by_chr', chrom + '.json')
+    if not os.path.isfile(path): return None
+    return cached(('gm', chrom), lambda: json.load(open(path, encoding='utf-8'))).get(gene)
+
+
+def model_cds(model):
+    if not model: return []
+    cds = model.get('cds') or model.get('CDS') or model.get('cdsIntervals') or model.get('coding') or (model.get('intervals_by_feature') or {}).get('cds') or []
+    out = []
+    for iv in cds if isinstance(cds, list) else []:
+        a, b = (iv[0], iv[1]) if isinstance(iv, (list, tuple)) and len(iv) >= 2 else ((iv.get('start'), iv.get('end')) if isinstance(iv, dict) else (None, None))
+        a, b = num(a), num(b)
+        if a is not None and b is not None: out.append((int(min(a, b)), int(max(a, b))))
+    return out
+
+
+def plausible_residue(v, max_len=None):
+    if v is None or v < 1 or int(v) != v: return None
+    return None if (max_len is not None and v > max_len) else int(v)
+
+
+def genomic_to_residue(pos, model):
+    """One-based genomic position -> one-based residue, walking the CDS in transcript order (snpfold.js genomicToResidue)."""
+    minus = str((model or {}).get('strand') or '+') == '-'
+    done = 0
+    for a, b in sorted(model_cds(model), key=lambda iv: -iv[0] if minus else iv[0]):
+        if a <= pos <= b: return plausible_residue((done + ((b - pos) if minus else (pos - a))) // 3 + 1)
+        done += b - a + 1
+    return None
+
+
+def parse_protein_label(label):
+    """Protein notation only (N6K, p.Asn6Lys, Q12*, p.L5fs): -> (ref, residue, alt); a genomic label gives no residue."""
+    raw = str(label or '').strip()
+    if not raw: return '', None, ''
+    had_p = bool(re.match(r'^p\.', raw, re.I))
+    t = re.sub(r'[()\s]', '', re.sub(r'^p\.', '', raw, flags=re.I))
+    if not had_p and not re.match(r'^(?:[A-Z*]|[A-Za-z]{3})\d+', t): return '', None, ''
+    m = re.match(r'^([A-Z*])(\d+)(fs\*?|ins|del|ext\*?\d*|\?|[A-Z*]|=)?$', t, re.I)
+    if m: return m.group(1).upper(), int(m.group(2)), re.sub(r'^fs\*$', 'fs', m.group(3) or '', flags=re.I)
+    m = re.match(r'^([A-Za-z]{3})(\d+)([A-Za-z]{3}|Ter|\*|fs\*?|ins|del|ext\*?\d*|\?)?', t, re.I)
+    if m:
+        tok = m.group(3) or ''
+        return AA3.get(m.group(1).upper(), ''), int(m.group(2)), AA3.get(tok.upper()) or ('fs' if re.match(r'^fs', tok, re.I) else tok)
+    return '', None, ''
+
+
+def protein_label(consequence, resi, ref, alt):
+    c = str(consequence or '').lower()
+    r = ref or 'X'
+    if re.search(r'stop gained|nonsense', c): return f'p.{r}{resi}*'
+    if 'frameshift' in c: return f'p.{r}{resi}fs'
+    if 'start lost' in c: return f'p.{"M" if r == "X" else r}{resi}?'
+    if 'stop lost' in c: return f'p.*{resi}{alt if alt and alt != "*" else "ext"}'
+    if re.search(r'in-?frame insertion', c): return f'p.{r}{resi}ins'
+    if re.search(r'in-?frame deletion', c): return f'p.{r}{resi}del'
+    return f'p.{r}{resi}{alt or "?"}'
+
+
+def fold_readout(row, resi, length, ctx):
+    """SNPFold's per-variant interpretation (snpfold.js interpret) -> (tone, text)."""
+    cons, cls = row['consequence'], row['class']
+    if not ctx['in_model']:
+        if resi is None:
+            return ('lof' if cls == 'lof' else 'mid'), f'{cons} at genomic position {row["pos"]} — the VCF does not provide a protein residue, so it is listed but cannot be placed on the structure.'
+        return 'mid', f'Residue {resi} is outside the modeled region (1–{length} aa) — shown in the list, but not placed on the structure.'
+    d = ctx['domain']
+    in_dom = d and d.get('kind') == 'domain'
+    where = f' in the {d["name"]} domain' if in_dom else (f' in the {d["name"]}' if d and d.get('kind') == 'region' else ' in an inter-domain region')
+    if cls == 'lof':
+        after = f'within / before the {d["name"]} domain' if in_dom else f'at residue {resi} of {length}'
+        what = 'Disrupts the start codon' if cons == 'Start lost' else 'Removes the stop codon' if cons == 'Stop lost' else 'Truncates the protein'
+        return 'lof', f'{what} {after} — position shown; downstream effect not modeled.'
+    if cls == 'indel':
+        return 'mid', f'{cons}{where} — in-frame length change; position shown, folding effect not modeled.'
+    if row['composite'] is None:
+        return 'mid', f'Missense{where} — no language-model score available.'
+    sev = {'TOP': 'Likely damaging', 'HIGH': 'Possibly damaging'}.get(row['tier'], 'Likely tolerated')
+    tone = {'Likely damaging': 'bad', 'Possibly damaging': 'mid'}.get(sev, 'ok')
+    return tone, f'{sev}: {"well-structured" if (ctx["plddt"] or 0) >= 70 else "low-confidence"} {ctx["ss_label"]}{where}.'
+
+
+def t_structure(args, site):
+    gid, chrom, gs, ge = resolve_gene(args.get('gene'))
+    ds = arg_dataset(args)
+    pref = arg_enum(args, 'model', ['best'] + [k for k, _ in STRUCT_SOURCES], 'best')
+    qc = arg_enum(args, 'qc', ['usable', 'all'], 'usable')
+    limit = arg_int(args, 'limit', CAPS['default_rows'], 1, CAPS['max_rows'])
+    want_res = arg_int(args, 'residue', None, 1, 100000)
+    with_tracks = str(args.get('tracks', 'false')).lower() in ('1', 'true', 'yes')
+    got = load_structure(gid, pref)
+    if not got:
+        raise QueryError(f'No {"" if pref == "best" else dict(STRUCT_SOURCES)[pref] + " "}structure model for {gid} on this server; '
+                         'SNPFold covers the genes with a model.', 'not_found')
+    src, src_label, S = got
+    L = int(S.get('length') or len(S.get('plddt') or []))
+    plddt, ss = S.get('plddt') or [], S.get('ss') or []
+    if isinstance(ss, str): ss = list(ss)
+    seq = re.sub(r'[^A-Za-z*]', '', ''.join(S.get('seq') or S.get('sequence') or '')).upper()
+    domains = S.get('domains') or []
+    iup = load_iupred(gid, L)
+    sites = load_sites(gid, L)
+    model = gene_model(chrom, gid)
+    cds_len = (sum(b - a + 1 for a, b in model_cds(model)) // 3) if model_cds(model) else None
+    def domain_at(r):
+        if r is None: return None
+        return (next((d for d in domains if d.get('kind') == 'domain' and d.get('start', 0) <= r <= d.get('end', -1)), None)
+                or next((d for d in domains if d.get('start', 0) <= r <= d.get('end', -1)), None))
+    st = Store(chrom, ds)
+    r = {'chrom': chrom, 'start': gs, 'end': ge, 'gene': gid}
+    reg = {(e.get('chr'), e.get('pos'), e.get('ref'), e.get('alt')): e for e in curate()['entries']}
+    rows, hidden = [], Counter()
+    for _, row in scan(st, r, gid):
+        if row['gene'] != gid or row['class'] not in ('missense', 'lof', 'indel'): continue
+        if row['site_qc'] not in QC_SETS[qc]: hidden[row['site_qc']] += 1; continue
+        pref_, resi, alt = parse_protein_label(row['sub'])
+        resi = plausible_residue(resi, cds_len)
+        if resi is None and model: resi = genomic_to_residue(row['pos'], model)
+        if want_res is not None and resi != want_res: continue
+        in_model = resi is not None and 0 < resi <= len(plddt)
+        ctx = {'in_model': in_model, 'plddt': plddt[resi - 1] if in_model else None,
+               'ss': (ss[resi - 1] if in_model and resi - 1 < len(ss) and ss[resi - 1] else 'C') if in_model else None,
+               'domain': domain_at(resi)}
+        ctx['ss_label'] = SS_LABEL.get(ctx['ss'] or 'C', 'loop / coil')
+        ref_aa = (seq[resi - 1] if resi and resi <= len(seq) and seq[resi - 1] in 'ARNDCQEGHILKMFPSTWYVUO' else '') or pref_
+        tone, text = fold_readout(row, resi, L, ctx)
+        hits = (sites or {}).get('by_residue', {}).get(resi) or []
+        seen, site_list = set(), []
+        for h in hits:
+            key = (h['program'], h['signature'], h['description'])
+            if key in seen: continue
+            seen.add(key); site_list.append({'program': h['program'], 'program_name': SITE_PROGRAM_NAME.get(h['program']),
+                                             'signature': h['signature'], 'description': h['description'] or None,
+                                             'site': f'{h["site_start"]}-{h["site_end"]}' if h['site_end'] != h['site_start'] else str(h['site_start'])})
+        i = (resi - 1) if resi else None
+        e = reg.get((chrom, row['pos'], row['ref'], row['alt']))
+        rows.append({'variant': protein_label(row['consequence'], resi, ref_aa, alt) if resi else f'{row["pos"]} {row["ref"]}>{row["alt"]}',
+                     'chr': chrom, 'pos': row['pos'], 'ref': row['ref'], 'alt': row['alt'], 'consequence': row['consequence'],
+                     'class': row['class'], 'residue': resi, 'residue_aa': ref_aa or None,
+                     'domain': {k: ctx['domain'].get(k) for k in ('name', 'kind', 'start', 'end', 'pfam', 'acc') if ctx['domain'].get(k) is not None} if ctx['domain'] else None,
+                     'plddt': ctx['plddt'], 'plddt_band': plddt_band(ctx['plddt']) if ctx['plddt'] is not None else None,
+                     'secondary_structure': ctx['ss_label'] if in_model else None,
+                     'disorder': iup['disorder'][i] if iup and i is not None and i < len(iup['disorder']) else None,
+                     'anchor2': iup['anchor2'][i] if iup and i is not None and i < len(iup['anchor2']) else None,
+                     'interpro_sites': site_list,
+                     'composite': row['composite'], 'tier': row['tier'], 'scores': row['scores'], 'site_qc': row['site_qc'],
+                     'n_het': row['n_het'], 'n_hom': row['n_hom'],
+                     'curated': {'id': e['id'], 'mark': e.get('mark')} if e else None,
+                     'readout': text, 'readout_tone': tone})
+    rows.sort(key=lambda x: (x['residue'] is None, x['residue'] or 0, x['pos']))
+    out = {'gene': gid, 'dataset': ds, 'qc': qc,
+           'structure': {'model': src_label, 'source': src, 'length': L,
+                         'mean_plddt': round(sum(plddt) / len(plddt), 2) if plddt else None,
+                         'domains': [{k: d.get(k) for k in ('name', 'kind', 'start', 'end', 'pfam', 'acc') if d.get(k) is not None} for d in domains],
+                         'disorder_isoform': iup['isoform'] if iup else None,
+                         'disorder_matches_structure': (len(iup['disorder']) == L) if iup else None,
+                         'interpro_sites_isoform': sites['isoform'] if sites else None,
+                         'interpro_site_count': len(sites['rows']) if sites else 0},
+           'matched': len(rows), 'returned': min(limit, len(rows)), 'truncated': len(rows) > limit,
+           'hidden_by_site_qc': dict(hidden) if hidden else None, 'variants': rows[:limit],
+           'legend': {'plddt': 'model confidence 0-100: >= 90 very high, >= 70 confident, >= 50 low, < 50 very low',
+                      'disorder': 'IUPred2A, 0-1; >= 0.5 predicted disordered', 'anchor2': 'ANCHOR2 disordered-binding-region score, 0-1',
+                      'readout': 'SNPFold\'s interpretation: verdict from the composite AI score tier, with local confidence, secondary structure and domain'},
+           'links': links_for(site, snpfold=route('snpfold', gid), paneffect=route('paneffect', gid), snpfunction=route('snpfunction', gid))}
+    missing = [n for n, v in (('disorder (IUPred2A)', iup), ('InterProScan sites', sites)) if not v]
+    if missing: out['not_available'] = missing
+    if with_tracks:
+        out['tracks'] = {'plddt': plddt, 'secondary_structure': ''.join(x or 'C' for x in ss),
+                         'disorder': iup['disorder'] if iup else None, 'anchor2': iup['anchor2'] if iup else None, 'sequence': seq or None}
+    return out
+
+
 def t_genotypes(args, site):
     """SNPVersity's VCF for a gene or region and a set of lines, built by h5_to_vcf.py exactly as processForm.php builds
     it (every site, with NHET/NHOM/SITEQC in INFO), as a download under the shared budget; small requests also inline."""
@@ -1397,7 +1653,7 @@ def t_gwas(args, site):
 
 TOOLS = {'snpmaize_datasets': t_datasets, 'snpmaize_lines': t_lines, 'snpmaize_line': t_line, 'snpmaize_variants': t_variants,
          'snpmaize_gene': t_gene, 'snpmaize_carriers': t_carriers, 'snpmaize_curated': t_curated, 'snpmaize_alleles': t_alleles,
-         'snpmaize_similarity': t_similarity, 'snpmaize_tree': t_tree, 'snpmaize_genotypes': t_genotypes, 'snpmaize_gwas': t_gwas}
+         'snpmaize_similarity': t_similarity, 'snpmaize_tree': t_tree, 'snpmaize_genotypes': t_genotypes, 'snpmaize_structure': t_structure, 'snpmaize_gwas': t_gwas}
 
 
 def run(tool, args, site=''):

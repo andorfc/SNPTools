@@ -415,6 +415,16 @@ final class SnpMcp {
           'founders' => self::bool('Use the 26 NAM founders as the lines.'),
           'vcf' => self::bool('Write the VCF file (default true). False answers inline only, for up to 20,000 genotypes.'))),
         'oneOfArgs' => array('gene', 'region'), 'annotations' => self::ro()),
+      array('name' => 'snpmaize_structure', 'title' => 'Coding variants on the protein structure (SNPFold)',
+        'description' => 'SNPFold\'s per-variant readout for a gene with a structure model: for each missense, loss-of-function and in-frame indel variant, its residue and reference amino acid, the Pfam domain or region it falls in, the model\'s local pLDDT confidence, secondary structure, IUPred2A disorder and ANCHOR2 binding scores, the InterProScan sites at that residue, the composite AI score and tier, and SNPFold\'s interpretation. Also the model (AlphaFold2, Boltz2 or ESMFold), its length, mean pLDDT and domains; tracks=true adds the per-residue pLDDT, secondary structure, disorder and ANCHOR2 arrays. Usable sites by default, as SNPFold\'s "Usable alleles only".',
+        'inputSchema' => array('type' => 'object', 'properties' => array(
+          'gene' => $gene, 'dataset' => $ds,
+          'model' => self::str('best (default: AlphaFold2, else Boltz2, else ESMFold, as SNPFold), alphafold, boltz or esmfold.', array('enum' => array('best', 'alphafold', 'boltz', 'esmfold'))),
+          'qc' => self::str('usable (default, as SNPFold) or all sites.', array('enum' => array('usable', 'all'))),
+          'residue' => self::int('Only the variants at this residue.', 1, 100000),
+          'tracks' => self::bool('Add the per-residue pLDDT, secondary structure, disorder, ANCHOR2 and sequence (default false).'),
+          'limit' => $limit)),
+        'required' => array('gene'), 'annotations' => self::ro()),
       array('name' => 'snpmaize_gwas', 'title' => 'GWAS hits',
         'description' => 'GWAS results carried by GWAS Explorer: published studies (Tibbs-Cortes et al. 2024 NAM flowering, yield-component and morphology traits, on phenotypes originally measured by Hung et al. 2012a/b; each lists its phenotype_source) and GRIN traits (source "GRIN traits": Maize SNPToolBox\'s own GWAS of binary GRIN descriptors, kernel color and cob color, on this release\'s MAP and WiDiv lines; no publication yet). With no arguments: the study list. With a gene (±10 kb by default) or region, and optionally a study or trait: the hits there, significant by each study\'s published threshold (GRIN traits: SimpleM, alpha 0.05) unless threshold or significant_only say otherwise. With a study alone: its top hits genome-wide. Hits carry p for the published studies and p_spa (saddlepoint-corrected) with q (FDR) and n for the GRIN traits. Positions are B73 v5; the NAM GWAS was run on RILs, not on the lines here.',
         'inputSchema' => array('type' => 'object', 'properties' => array(

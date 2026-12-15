@@ -122,12 +122,12 @@ try:
     tools = r['result']['tools']
     names = [t['name'] for t in tools]
     expect = ['snpmaize_datasets', 'snpmaize_lines', 'snpmaize_line', 'snpmaize_variants', 'snpmaize_gene', 'snpmaize_carriers',
-              'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_genotypes', 'snpmaize_gwas']
-    check(names == expect, f'tools/list: {len(tools)} tools, the twelve in order')
+              'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_genotypes', 'snpmaize_structure', 'snpmaize_gwas']
+    check(names == expect, f'tools/list: {len(tools)} tools, the thirteen in order')
     check(all(t['inputSchema'].get('type') == 'object' and t['description'] and t['title'] and t['annotations'].get('readOnlyHint') is True
               and t['annotations'].get('destructiveHint') is False for t in tools), 'every tool: object schema, title, description, read-only annotations')
     listed = subprocess.run([PY, '-I', os.path.join(root, 'tools', 'snpq.py'), '--list'], capture_output=True, text=True).stdout.split()
-    check(listed == expect, 'tools/snpq.py --list names the same twelve tools')
+    check(listed == expect, 'tools/snpq.py --list names the same thirteen tools')
     st, h, body = S.http('POST', json.dumps([{'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
                                              {'jsonrpc': '2.0', 'method': 'notifications/x'}]))
     b = json.loads(body)
@@ -379,10 +379,11 @@ finally:
 if has_store('chr10'):
     B = Server({'SNPTOOLS_DOWNLOAD_MAX_MB': '10'})
     try:
-        before = set(os.listdir(os.path.join(root, 'vcf')))
+        mats = lambda: {f for f in os.listdir(os.path.join(root, 'vcf')) if f.startswith('snpq_')}   # only tree files: the folder's VCFs may expire meanwhile
+        before = mats()
         st, res, sc = B.call('snpmaize_tree', {'region': 'chr10:3000001-3100000'})
         check(sc.get('ok') and sc['newick'].count('ZmG_') == 933 and 'budget' in (sc.get('matrix_files') or {}).get('unavailable', '')
-              and set(os.listdir(os.path.join(root, 'vcf'))) == before,
+              and mats() == before,
               'tree past the download budget: the tree is answered, the matrix file is refused and nothing is written')
     finally:
         B.stop()
