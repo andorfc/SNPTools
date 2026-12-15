@@ -75,6 +75,8 @@ const SNPApi = (function () {
     ['#snpgeo/Zm00001eb175150', 'SNPGeo on a gene'],
     ['#paneffect/Zm00001eb175150', 'PanEffect on a gene'],
     ['#snpcurate/SC0001', 'One SNPCurate record'],
+    ['#snptree', 'SNPTree (it builds from a SNPVersity result; Load data from SNPVersity)'],
+    ['#snpcompare', 'SNPCompare (genome-wide similarity, or a region from SNPVersity)'],
     ['#snpcurate/SC0002?lines=ZmG_Mo17', 'A SNPCurate record with chosen lines in its "Your lines" panel'],
     ['#snpgwas/<study id>', 'One GWAS study in GWAS Explorer'],
     ['#snpaccession', 'Accession Explorer'],
@@ -226,7 +228,8 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
         <div class="hp-eyebrow">Maize SNPToolBox · Programmatic access · B73 RefGen v5</div>
         <h1>API and MCP</h1>
         <p>The <b>Maize SNPToolBox API</b> answers the questions the pages answer (variants, lines, passport and
-           trait data, curated alleles, identity-by-state and GWAS) as structured JSON over HTTP, for your own
+           trait data, curated alleles, identity-by-state and GWAS, genotype tables as VCF, trees, protein structure
+           context and geographic distribution) as structured JSON over HTTP, for your own
            scripts and pipelines in any language. Answers agree with the pages and carry permalinks back to them.
            The same endpoint also speaks the <b>Model Context Protocol (MCP)</b>, so if you wish, an AI assistant
            such as Claude can call the API for you while you ask your questions in plain language.</p>
@@ -265,7 +268,7 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
 
       <section id="api-methods" class="hp-sec">
         <div class="hp-h"><span class="hp-n">02</span><h2>Methods</h2></div>
-        <p class="hp-lead">Ten read-only methods. Pass the name as <code>params.name</code> and the arguments as
+        <p class="hp-lead">Fourteen read-only methods. Pass the name as <code>params.name</code> and the arguments as
           <code>params.arguments</code>. The types, allowed values and descriptions of every argument come back from
           <code>tools/list</code>.</p>
         <div class="hp-tablewrap"><table class="hp-table api-tools">
@@ -313,8 +316,9 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
           <div class="hp-gl"><dt>Lines</dt><dd>By ID (ZmG_B73), name (B73, Mo17, CML 103), GRIN accession (PI 550473) or genotype ID (ZmG:B73).</dd></div>
           <div class="hp-gl"><dt>Variant sets</dt><dd>dataset = zmgrin2026_imp (Imputed, the default: every line called at every site) or zmgrin2026_hq (the High Quality subset of the same sites).</dd></div>
           <div class="hp-gl"><dt>Genotypes</dt><dd>Reported as ref, het, alt or missing.</dd></div>
-          <div class="hp-gl"><dt>Site QC</dt><dd>By default variant lists use usable sites (PASS or HET_ELEVATED); qc = pass or all narrows or widens that. snpmaize_datasets returns the codes and the rule.</dd></div>
-          <div class="hp-gl"><dt>Caps per call</dt><dd>Regions up to 250,000 bp (genes up to 1 Mb for the gene summary, 10 Mb for a tree), flank up to 50,000 bp, 500 rows, 100 lines (a tree takes any number), 50 sites, 200 carrier names, 100 similar lines.</dd></div>
+          <div class="hp-gl"><dt>Site QC</dt><dd>By default variant lists use usable sites (PASS or HET_ELEVATED); qc = pass or all narrows or widens that. Similarity and trees use usable sites by default, as SNPCompare and SNPTree do (qc = all for every site). The VCF from snpmaize_genotypes keeps every site with SITEQC in INFO. snpmaize_geo counts every site, as SNPGeo does. snpmaize_datasets returns the codes and the rule.</dd></div>
+          <div class="hp-gl"><dt>Caps per call</dt><dd>Regions up to 250,000 bp (genes up to 1 Mb for the gene summary, 10 Mb for a tree), flank up to 50,000 bp, 500 rows, 100 lines (a tree takes any number), 50 sites, 200 carrier names, 100 similar lines. Genotypes: any region length, up to 200 million genotypes (sites × lines) per call; inline tables up to 20,000.</dd></div>
+          <div class="hp-gl"><dt>Downloads</dt><dd>snpmaize_genotypes and large snpmaize_tree matrices return download links, not inline data. A file lasts up to 24 hours and may be removed sooner when the server needs room, so download it soon. When the server is short of room, the answer says so in place of the link; a tree is still returned.</dd></div>
           <div class="hp-gl"><dt>Truncated answers</dt><dd>Counts in an answer always cover the whole window, even when the rows are cut; truncated: true says rows were left out. Narrow the window or filter to see them.</dd></div>
           <div class="hp-gl"><dt>Time</dt><dd>A call stops after about a minute and answers timeout. Smaller regions and fewer lines answer faster.</dd></div>
         </dl>
@@ -364,7 +368,7 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
           <tbody>
             <tr><td class="hp-mono"><b>processForm.php</b></td>
               <td>POST form fields <code>chr</code>, <code>start</code>, <code>end</code>, <code>dataSet</code> (zmgrin2026_imp or zmgrin2026_hq) and <code>genotypes</code> (a JSON array of line IDs such as ZmG_B73)</td>
-              <td>JSON with <code>status</code>, <code>outFile</code> (the path of a gzip-compressed VCF relative to the site, kept for 24 hours; download it from <code>${esc(SITE)}</code> plus that path without the leading <code>./</code>) and <code>variants</code>. This is how SNPVersity builds its VCF.</td></tr>
+              <td>JSON with <code>status</code>, <code>outFile</code> (the path of a gzip-compressed VCF relative to the site; download it from <code>${esc(SITE)}</code> plus that path without the leading <code>./</code>) and <code>variants</code>. This is how SNPVersity builds its VCF. The file is kept for 24 hours, or less when the server needs room. When the server's download folder is full, it answers <code>status: error</code> with <code>busy: true</code>; try again in a few minutes. For scripts, <code>snpmaize_genotypes</code> returns the same VCF and is the stable route.</td></tr>
             <tr><td class="hp-mono"><b>lookupGeneModel.php</b></td>
               <td>GET <code>?geneModelId=Zm00001eb175150</code></td>
               <td>JSON with <code>chromosome</code>, <code>start</code>, <code>end</code> and <code>ID</code>; an unknown ID returns <code>"id":"empty"</code>.</td></tr>
