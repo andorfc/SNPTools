@@ -101,7 +101,8 @@ def snpmaize(method, **args):
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
             "params": {"name": method, "arguments": args}}
     req = urllib.request.Request(URL, json.dumps(body).encode(),
-                                 {"Content-Type": "application/json"})
+                                 {"Content-Type": "application/json",
+                                  "User-Agent": "my-analysis/1.0"})   # see the note below
     with urllib.request.urlopen(req, timeout=90) as r:
         result = json.load(r)["result"]
     answer = result["structuredContent"]
@@ -284,6 +285,8 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
         ${code(SNIP.python, 'python')}
         <h3 class="api-sub">R (httr2)</h3>
         ${code(SNIP.r, 'r')}
+        <p class="hp-fine">maizegdb.org refuses Python's default User-Agent (HTTP 403); set your own, as above. curl and
+          R's httr2 send one already.</p>
         <p class="hp-fine">A few calls run at once on the server, so please send calls from a script one after another
           rather than in large parallel bursts.</p>
       </section>
@@ -352,6 +355,8 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
         <p class="api-p">A gene record accepts a gene model ID, a classical symbol (r1, cct1), a full gene name or a
           synonym, and its <code>data.id</code> is the B73 v5 gene model ID to use here:</p>
         ${code(SNIP.maizegdb, 'shell')}
+        <p class="hp-fine">maizegdb.org refuses Python's default User-Agent (HTTP 403); from Python, set your own, as in the
+          <a href="#api-code">Python example</a>. curl and R's httr2 send one already.</p>
         <p class="api-p">Gene names and synonyms are curated from the literature, so they are not always one-to-one: a
           name can be used for more than one gene. Check the <code>symbol</code> and <code>full_name</code> that come back before you use the ID,
           and once you know the gene you mean, use its gene model ID. A name that matches no symbol or synonym returns
@@ -421,7 +426,7 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
         </div>
       </section>`;
 
-    page.querySelectorAll('.hp-jump a, .hp-lead a[href="#api-mcp"]').forEach(a=>{
+    page.querySelectorAll('.hp-jump a, .hp-lead a[href="#api-mcp"], .hp-fine a[href="#api-code"]').forEach(a=>{
       a.addEventListener('click', e=>{
         const t=document.querySelector(a.getAttribute('href')); if(!t) return;
         e.preventDefault(); t.scrollIntoView({behavior:'smooth', block:'start'});
