@@ -986,9 +986,10 @@
       .fn-cur-sub{font-size:12px;color:var(--muted);margin:2px 0 0 25px}
       .fn-bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#eef1f5}
       .fn-seg{display:inline-block;height:100%}
-      .fn-seg.lof,.fn-sw.lof{background:#c0362c}.fn-seg.splice,.fn-sw.splice{background:#b8862b}
-      .fn-seg.missense,.fn-sw.missense{background:#2f6ad0}.fn-seg.indel,.fn-sw.indel{background:#176c3a}
-      .fn-seg.syn,.fn-sw.syn{background:#9aa7bd}.fn-seg.other,.fn-sw.other{background:#cdd6e3}
+      /* the consequence colours every tool shares (see the consequence pills in main.css) */
+      .fn-seg.lof,.fn-sw.lof{background:#c0362c}.fn-seg.splice,.fn-sw.splice{background:#6d28d9}
+      .fn-seg.missense,.fn-sw.missense{background:#2f5bbf}.fn-seg.indel,.fn-sw.indel{background:#e69f00}
+      .fn-seg.syn,.fn-sw.syn{background:#8a93a3}.fn-seg.other,.fn-sw.other{background:#cdd6e3}
       .fn-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted)}
       .fn-lg{display:inline-flex;align-items:center;gap:5px} .fn-sw{width:10px;height:10px;border-radius:3px;display:inline-block}
       .fn-af{margin-top:12px;font-size:13px;color:var(--muted)} .fn-af b{color:var(--ink)}

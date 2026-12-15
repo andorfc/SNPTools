@@ -44,8 +44,12 @@ from collections import Counter, OrderedDict, defaultdict
 FAMILY = "zmgrin2026"
 FAMILY_LABEL = "MaizeGDB GRIN-linked 2026 (release v1.4)"
 PANEL_ORDER = ["NAM", "Ames282", "WiDiv", "Other GRIN"]
+# Panel colours (SNPTree tips, SNPCompare points, SNPVersity chips, Accession Explorer). NAM was purple
+# (#7c3aed), which readers with red-green colour blindness cannot tell from the MAP blue (CIELAB dE ~2
+# simulated); amber keeps every pair of panels at least ~40 apart for normal vision and simulated
+# deuteranopia, protanopia and tritanopia.
 PANEL_META = {
-    "NAM":        ("NAM founders + B73",          "#7c3aed", "Nested Association Mapping founders (and the B73 reference)."),
+    "NAM":        ("NAM founders + B73",          "#e69f00", "Nested Association Mapping founders (and the B73 reference)."),
     "Ames282":    ("Maize Association Panel",     "#2563eb", "Maize Association Panel (MAP), also known as the Maize 282, Goodman, or Goodman-Buckler Panel; members not already listed under NAM."),
     "WiDiv":      ("Wisconsin Diversity panel",   "#1f8a4c", "WiDiv members not already listed under NAM or MAP."),
     "Other GRIN": ("Other GRIN accessions",       "#999999", "Grzybowski 2023 lines linked to a GRIN accession outside the three panels (class C; provisional IDs)."),

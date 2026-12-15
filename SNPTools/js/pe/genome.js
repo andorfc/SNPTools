@@ -13,10 +13,10 @@ function drawStructure(structure) {
         let color;
         switch (structure[i]) {
             case 'H':
-                color = 'red';
+                color = '#d24b6a';   // helix: SNPFold's helix colour (was red; red vs green sheet failed red-green colour blindness)
                 break;
             case 'E':
-                color = 'green';
+                color = '#2f6fd0';   // sheet: SNPFold's strand colour (was green)
                 break;
             default:
                 color = 'white';
@@ -28,8 +28,8 @@ function drawStructure(structure) {
 
     // Draw the legend on the far right
     const legendData = [
-        {color: 'red', label: 'Helix'},
-        {color: 'green', label: 'Sheet'},
+        {color: '#d24b6a', label: 'Helix'},
+        {color: '#2f6fd0', label: 'Sheet'},
     ];
 
     const legendBoxSize = 30; // Size of each colored box in the legend

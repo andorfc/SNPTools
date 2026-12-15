@@ -217,11 +217,13 @@
         color:#176c3a;text-decoration:none;border-bottom:1px dotted #9ecdb1}
       table.imp .fold-jump:hover{color:#0f4f2a;border-bottom-style:solid}
       .protbar .vm{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;
-        background:#c0362c;z-index:4;border-radius:1px}
-      .protbar .vm.lof{background:#8b1a10;width:3px;margin-left:-1.5px}
-      .protbar .vm.indel{background:#b25a00}
-      .protbar .vm.splice{background:#7048b6}
-      .protbar .vm.syn{background:#5b7a99}
+        background:#2f5bbf;z-index:4;border-radius:1px}
+      /* the consequence colours every tool shares (see the consequence pills in main.css): missense
+         (the plain marker) blue, so it no longer reads as a second red beside loss-of-function */
+      .protbar .vm.lof{background:#c0362c;width:3px;margin-left:-1.5px}
+      .protbar .vm.indel{background:#e69f00}
+      .protbar .vm.splice{background:#6d28d9}
+      .protbar .vm.syn{background:#8a93a3}
       .protbar .lost-region{position:absolute;top:0;bottom:0;z-index:1;
         background:repeating-linear-gradient(45deg,rgba(139,26,16,.13) 0 5px,rgba(139,26,16,.04) 5px 10px)}`;
     document.head.appendChild(s);

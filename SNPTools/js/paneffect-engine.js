@@ -304,7 +304,7 @@
      Sentinels (support.js) — NOT ramp values, and both schemes honour them:
                   undefined / NaN     score === 0
        gene       white               black   -> wild-type diagonal
-       pan        #DDDDDD             #00429d -> exact match to B73
+       pan        #DDDDDD             #00429d -> exact match to B73 (classic; black in 'snptools')
      ================================================================== */
   var THEME = (function () {
     var STORE_KEY = 'snptools.pe.scheme';
@@ -323,8 +323,11 @@
     var NEUTRAL = {
       classic:  { gene: { blank: 'white',   zero: 'black'   },
                   pan:  { blank: '#DDDDDD', zero: '#00429d' } },
-      snptools: { gene: { blank: '#ffffff', zero: '#13264a' },
-                  pan:  { blank: '#DDDDDD', zero: '#2563eb' } },
+      /* score 0 (wild type, exact match to B73) is black: the former navy and mid blue sat close to
+         the scale's tolerated blues (CIELAB dE ~16 and ~9 with simulated tritanopia); black stays at
+         least ~37 from every colour on the scale. Classic keeps the original PanEffect colours. */
+      snptools: { gene: { blank: '#ffffff', zero: '#000000' },
+                  pan:  { blank: '#DDDDDD', zero: '#000000' } },
     };
 
     var CLASSIC_COLORS = ['#00429d','#3860aa','#587fb3','#78a0b7','#9ac0b3','#c1e19e',

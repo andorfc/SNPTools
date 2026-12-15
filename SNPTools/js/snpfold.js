@@ -50,14 +50,75 @@
   function plddtBand(b){ return b>=90?'Very high': b>=70?'Confident': b>=50?'Low':'Very low'; }
   /* colour by the composite AI score on the shared damage-score scale (scoreFill, data.js), spread
      over the composite's own range (a z against the release's missense sites: -3 and below dark red,
-     +1.5 and above dark blue) */
+     +1.5 and above dark blue). null when the variant has no composite score. */
+  const IMPACT_LO = -3, IMPACT_HI = 1.5;
   function impactHex(s){
     const n = finiteNumber(s);
-    if (n == null) return '#8a93a3';
-    return scoreFill(n, -3, 1.5);
+    if (n == null) return null;
+    return scoreFill(n, IMPACT_LO, IMPACT_HI);
   }
-  const DOM_FILL = ['#cdeccf','#cfe0fb','#efe0fb','#fde9cc'];
-  const CONS_FILL = { lof:'#d6322a', missense:'#2f5bbf', lod:'#b54708', splice:'#6d28d9', indel:'#176c3a', syn:'#8a93a3' };
+  /* The 3D backbone in "Variant impact" mode. The light grey it had was nearly the colour of the scale's
+     pale middle (very pale yellow and blue, near a composite of 0), so those spheres vanished into it.
+     A mid slate at 70% opacity: 3Dmol draws it lighter than the slate itself, so a sphere near 0 is not
+     far from it in colour, but the see-through backbone lets the spheres' round shapes show through the
+     fold (buried variants included), which makes them stand out more than an opaque backbone did. */
+  const IMPACT_BACKBONE = { color:'#5b6475', opacity:0.7 };
+  /* Pfam domain colours, cycled in order: DOM3D_FILL in the 3D "Domain" mode, DOM_FILL (the same hues,
+     lighter, behind the domain names) on the protein-browser track, so domain n has one hue in both.
+     Green, sky blue, pink and light sand (sky and pink from the Okabe-Ito set): the 3D colours stay at
+     least ~20 CIELAB dE apart, ~25 from the grey outside domains and ~17 from the variant spheres'
+     consequence colours, for normal vision and simulated deuteranopia, protanopia and tritanopia. The
+     former blue and purple looked alike with red-green colour blindness (dE ~3). */
+  const DOM_FILL = ['#c5dbc5','#b3ddf5','#e8c3d7','#ffedcf'];
+  /* the consequence colours every tool shares (see the consequence pills in main.css) */
+  const CONS_FILL = { lof:'#c0362c', missense:'#2f5bbf', splice:'#6d28d9', indel:'#e69f00', syn:'#8a93a3' };
+  /* 3D viewer colours: Pfam domains in "Domain" mode (cycled), the rest of the chain, the impact backbone */
+  const DOM3D_FILL = ['#7fae7f','#56b4e9','#cc79a7','#fed694'], DOM3D_NONE = '#dfe5ee';
+  const PLDDT_BANDS = [['#0053d6','≥90 very high'],['#65cbf3','70–90 confident'],['#ffdb13','50–70 low'],['#ff7d45','<50 very low']];
+  const CONS_KEY = [['missense','Missense'],['lof','Loss-of-function'],['indel','In-frame indel']];
+
+  /* The key under the 3D toolbar, one for each colour mode: what the backbone colour means, then what
+     the variant spheres' colour means (consequence in Confidence and Domain modes, the composite AI
+     score in Variant impact mode). Rebuilt by applyStyle, so it follows the mode and the shown variants. */
+  function keySw(col, label){ return `<span class="k-it"><span class="k-sw" style="background:${col}"></span>${label}</span>`; }
+  function consKeyHTML(){
+    const present = new Set((FD.variants||[]).map(v=>v.consClass));
+    const items = CONS_KEY.filter(([k])=>present.has(k));
+    return `<div class="k-row"><span class="k-title">Variant spheres (consequence):</span>${
+      items.length ? items.map(([k,l])=>keySw(CONS_FILL[k], l)).join('') : '<span class="k-note">none shown</span>'}</div>`;
+  }
+  function dom3dEntries(){
+    const seen = new Map();
+    ((FD.struct && FD.struct.domains)||[]).filter(d=>d.kind==='domain').forEach((d,i)=>{
+      const col = DOM3D_FILL[i % DOM3D_FILL.length], label = [d.name, d.pfam].filter(Boolean).join(' · ');
+      const k = col + '|' + label;
+      if (!seen.has(k)) seen.set(k, { col, label, n:0 });
+      seen.get(k).n++;
+    });
+    return [...seen.values()];
+  }
+  function fold3dKeyHTML(){
+    if (FD.colorMode==='impact'){
+      const zero = (100 * (0 - IMPACT_LO) / (IMPACT_HI - IMPACT_LO)).toFixed(2);
+      return `<div class="k-row"><span class="k-title">Backbone:</span><span class="k-it"><span class="k-sw" style="background:${IMPACT_BACKBONE.color};opacity:${IMPACT_BACKBONE.opacity}"></span>protein chain (see-through)</span></div>
+        <div class="k-row"><span class="k-title">Variant spheres (composite AI score):</span>
+        <span class="k-end dmg">damaging</span>
+        <span class="k-scale">
+          <span class="k-bar" style="background:linear-gradient(90deg,${SCORE_RAMP.join(',')})"><i style="left:${zero}%"></i></span>
+          <span class="k-labs"><span>&le; &minus;3</span><span style="left:${zero}%">0</span><span>&ge; +1.5</span></span>
+        </span>
+        <span class="k-end tol">tolerated</span>
+        <span class="k-note">No composite score: side chain only, no sphere</span></div>`;
+    }
+    if (FD.colorMode==='domain'){
+      const doms = dom3dEntries();
+      return `<div class="k-row"><span class="k-title">Backbone (Pfam domain):</span>${
+        doms.map(d=>keySw(d.col, escFold(d.label) + (d.n>1 ? ` <span class="k-note">×${d.n}</span>` : ''))).join('')}${
+        keySw(DOM3D_NONE, doms.length ? 'outside Pfam domains' : 'no Pfam domain in this protein')}</div>` + consKeyHTML();
+    }
+    return `<div class="k-row"><span class="k-title">Backbone (${escFold(structModelLabel())} confidence, pLDDT):</span>${
+      PLDDT_BANDS.map(([c,l])=>keySw(c, escFold(l))).join('')}</div>` + consKeyHTML();
+  }
   const SS_LABEL = { H:'α-helix', E:'β-strand', C:'loop / coil' };
 
   /* ---------- structure source (AlphaFold2 / Boltz2 / ESMFold) ----------
@@ -1189,6 +1250,7 @@
             <button class="btn ghost" onclick="FOLD.reset()">Reset view</button>
             <button class="btn ghost" title="Download a transparent PNG of the current 3D view" onclick="FOLD.downloadImage()">Download image</button>
           </div>
+          <div id="fold3dKey" class="fold-3dkey">${fold3dKeyHTML()}</div>
           <div id="fold3d" class="fold-3d"></div>
         </div>
         <div class="card pad fold-ctx" id="foldCtx">${ctxHTML()}</div>
@@ -1297,8 +1359,10 @@
     });
     g+=`<text x="0" y="${ssY-4}" class="tlab">secondary structure</text>`;
 
-    // domains
-    (s.domains||[]).forEach((d,i)=>{
+    // domains (colour index counts Pfam domains only, as the 3D Domain mode and its key do)
+    let domN = 0;
+    (s.domains||[]).forEach((d)=>{
+      const i = d.kind==='region' ? -1 : domN++;
       const x1=x(d.start), x2=x(d.end), w=x2-x1, mid=x1+w/2;
       const label = escFold([d.name, d.pfam].filter(Boolean).join(' · '));
       /* Pfam-backed domains link out to their InterPro entry on click,
@@ -1928,18 +1992,19 @@
     });
   }
   function applyStyle(viewer){
+    const key = document.getElementById('fold3dKey'); if (key) key.innerHTML = fold3dKeyHTML();
     const v = viewer || FD.viewer;
     if (!v) return;
     v.setStyle({}, {});
     if (FD.colorMode==='plddt'){
       v.setStyle({}, { cartoon:{ colorfunc:(a)=>plddtHex(a.b) } });
     } else if (FD.colorMode==='domain'){
-      v.setStyle({}, { cartoon:{ color:'#dfe5ee' } });
+      v.setStyle({}, { cartoon:{ color:DOM3D_NONE } });
       (FD.struct.domains||[]).filter(d=>d.kind==='domain').forEach((d,i)=>{
-        v.setStyle({ resi:d.start+'-'+d.end }, { cartoon:{ color: ['#7fae7f','#6f97d6','#a98fd0','#d6a45b'][i%4] } });
+        v.setStyle({ resi:d.start+'-'+d.end }, { cartoon:{ color: DOM3D_FILL[i % DOM3D_FILL.length] } });
       });
     } else {
-      v.setStyle({}, { cartoon:{ color:'#d8dde6' } });
+      v.setStyle({}, { cartoon:{ color:IMPACT_BACKBONE.color, opacity:IMPACT_BACKBONE.opacity } });
     }
     /* Variant residues shown in the 3D view are: every variant when the
        "Variant residues" checkbox is on, PLUS whatever's individually
@@ -1952,7 +2017,8 @@
       if (resi==null || !FD.struct || resi>FD.struct.length) return;
       const col = FD.colorMode==='impact' ? impactHex(vr.combined) : (CONS_FILL[vr.consClass]||'#2f5bbf');
       v.addStyle({ resi }, { stick:{ radius:.18 } });
-      v.addStyle({ resi }, { sphere:{ scale: vr.id===FD.selId ? 0.7 : 0.45, color: col } });
+      /* impact mode, no composite score: the side chain alone (a grey sphere would match the slate backbone) */
+      if (col) v.addStyle({ resi }, { sphere:{ scale: vr.id===FD.selId ? 0.7 : 0.45, color: col } });
     });
     v.render();
   }
@@ -2062,7 +2128,8 @@
     },
     panEffect(id){ panEffect(FD.variants.find(v=>v.id===id)); },
     color(m){ FD.colorMode=m; document.querySelectorAll('.fold-toolbar .seg-b').forEach(b=>b.classList.remove('on'));
-      const map={plddt:0,domain:1,impact:2}; const btns=document.querySelectorAll('.fold-toolbar .seg-b'); if(btns[map[m]])btns[map[m]].classList.add('on'); applyStyle(); },
+      const map={plddt:0,domain:1,impact:2}; const btns=document.querySelectorAll('.fold-toolbar .seg-b'); if(btns[map[m]])btns[map[m]].classList.add('on');
+      applyStyle(); },
     toggleVar(on){ FD.showVar=on; applyStyle(); },
     setUsableOnly(on){
       FD.usableOnly = !!on;

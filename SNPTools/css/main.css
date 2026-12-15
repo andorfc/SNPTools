@@ -448,13 +448,19 @@ table.vcf.imp thead th.on .arr{opacity:1;color:#9fc0ff}
 .imp-score{display:inline-block;min-width:46px;text-align:center;color:#fff;font-family:var(--mono);
   font-size:11px;font-weight:600;padding:2px 8px;border-radius:6px}
 
-/* consequence pills */
+/* consequence pills. The consequence colours every tool shares: loss-of-function red, missense blue,
+   splice purple, in-frame indel amber, synonymous and other grey. Solid fills for marks (SNPFold's
+   lollipops and 3D spheres, SNPFunction's consequence bar, SNPImpact's protein-bar markers):
+   lof #c0362c, missense #2f5bbf, splice #6d28d9, indel #e69f00, syn #8a93a3. Indel was green, which
+   readers with red-green colour blindness cannot tell from the loss-of-function red; amber (the
+   Okabe-Ito orange) stays at least ~19 CIELAB dE from every other fill for normal vision and simulated
+   deuteranopia, protanopia and tritanopia. */
 .cons{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap}
 .cons.lof{background:#fde3e1;color:#b42318}
 .cons.other{background:#eef1f5;color:#4f5967}
 .cons.splice{background:#efe6fb;color:#6d28d9}
 .cons.missense{background:#e3edff;color:#2f5bbf}
-.cons.indel{background:#dcf5e3;color:#176c3a}
+.cons.indel{background:#fdf0d5;color:#8a5300}
 .cons.syn{background:#eef1f6;color:#5a6678}
 
 /* priority pills */
@@ -557,6 +563,21 @@ table.vcf.imp thead th.on .arr{opacity:1;color:#9fc0ff}
 .chk{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);cursor:pointer}
 .fold-toolbar .btn.ghost{margin-left:auto}
 .fold-3d{width:100%;height:430px;position:relative;background:#fff}
+/* key for SNPFold's 3D viewer, one per colour mode (backbone row, variant-sphere row); the Variant impact
+   mode shows the shared damage-score scale over the composite's -3..+1.5 */
+.fold-3dkey{display:flex;flex-direction:column;gap:6px;padding:8px 14px 10px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.fold-3dkey .k-row{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.fold-3dkey .k-title{font-weight:600;color:var(--ink)}
+.fold-3dkey .k-it{display:inline-flex;align-items:center;gap:5px}
+.fold-3dkey .k-sw{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.08)}
+.fold-3dkey .k-scale{display:inline-flex;flex-direction:column;gap:3px;width:240px;margin-top:14px}
+.fold-3dkey .k-end{font-weight:600;margin:0 -8px}
+.fold-3dkey .k-end.dmg{color:#a50026}
+.fold-3dkey .k-end.tol{color:#313695}
+.fold-3dkey .k-bar{position:relative;display:block;height:10px;border-radius:5px;border:1px solid #cfd6e2}
+.fold-3dkey .k-bar i{position:absolute;top:-2px;bottom:-2px;width:1px;background:#13264a}
+.fold-3dkey .k-labs{position:relative;display:flex;justify-content:space-between;height:14px}
+.fold-3dkey .k-labs span:nth-child(2){position:absolute;transform:translateX(-50%)}
 .fold-3d canvas{border-radius:0}
 .v-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted)}
 .fold-3d-fallback{padding:30px 26px;text-align:center;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:center}

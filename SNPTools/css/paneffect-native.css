@@ -91,7 +91,9 @@
 .pe-native-root #zoomed-heatmap { border: 2px solid black; }
 .pe-native-root #zoomed-heatmap-pan { overflow: visible; }
 .pe-native-root #highlight-box,
-.pe-native-root #highlight-box-pan { border: 3px solid var(--pe-marker); position: absolute; top: 0; height: 100%; z-index: 10; pointer-events: none; }
+.pe-native-root #highlight-box-pan { border: 3px solid var(--pe-marker); position: absolute; top: 0; height: 100%; z-index: 10; pointer-events: none;
+  /* white edges, as on the cell rings, so the navy box still shows over black (score 0) cells */
+  box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff; }
 
 /* sliders */
 .pe-native-root .slider-container { width: 1200px; margin: 20px 0; position: relative; }
