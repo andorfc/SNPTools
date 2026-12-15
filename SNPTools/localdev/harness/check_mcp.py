@@ -122,12 +122,12 @@ try:
     tools = r['result']['tools']
     names = [t['name'] for t in tools]
     expect = ['snpmaize_datasets', 'snpmaize_lines', 'snpmaize_line', 'snpmaize_variants', 'snpmaize_gene', 'snpmaize_carriers',
-              'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_gwas']
-    check(names == expect, f'tools/list: {len(tools)} tools, the ten in order')
+              'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_gwas']
+    check(names == expect, f'tools/list: {len(tools)} tools, the eleven in order')
     check(all(t['inputSchema'].get('type') == 'object' and t['description'] and t['title'] and t['annotations'].get('readOnlyHint') is True
               and t['annotations'].get('destructiveHint') is False for t in tools), 'every tool: object schema, title, description, read-only annotations')
     listed = subprocess.run([PY, '-I', os.path.join(root, 'tools', 'snpq.py'), '--list'], capture_output=True, text=True).stdout.split()
-    check(listed == expect, 'tools/snpq.py --list names the same ten tools')
+    check(listed == expect, 'tools/snpq.py --list names the same eleven tools')
     st, h, body = S.http('POST', json.dumps([{'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
                                              {'jsonrpc': '2.0', 'method': 'notifications/x'}]))
     b = json.loads(body)
@@ -307,6 +307,44 @@ try:
                   f"variants in the High Quality set: {sc.get('sites_in_window')} sites in the window")
         else:
             skip('chr4 HQ store not installed')
+
+    # ---------------- trees (chr10, the store installed locally) ----------------
+    if not has_store('chr10'):
+        skip('chr10 store not installed: snpmaize_tree in a region not checked')
+    else:
+        four = ['B73', 'Mo17', 'CML103', 'W22']
+        st, res, sc = S.call('snpmaize_tree', {'region': 'chr10:3000001-3100000', 'lines': four})
+        D = sc.get('matrix', {}).get('distances', [])
+        ids = sc.get('matrix', {}).get('labels', [])
+        check(sc.get('ok') and sc['mode'] == 'region' and sc['method'] == 'upgma' and sc['rooted'] and sc['qc'] == 'usable' and sc['n_leaves'] == 4
+              and sc['newick'].endswith(';') and all(sc['newick'].count(i + ':') == 1 for i in ids) and len(D) == 4
+              and all(D[i][i] == 0 and D[i][j] == D[j][i] and 0 <= D[i][j] <= 1 for i in range(4) for j in range(4))
+              and 0 < sc['sites_used'] <= sc['sites_in_region'] and sc['links']['snptree'].endswith('#snptree'),
+              f"tree in a region, 4 lines (UPGMA, usable sites): {sc.get('sites_used')} of {sc.get('sites_in_region')} sites, {sc.get('newick')}")
+        st, res, sc2 = S.call('snpmaize_tree', {'region': 'chr10:3000001-3100000', 'lines': four, 'method': 'nj', 'qc': 'all', 'matrix': False})
+        check(sc2.get('ok') and not sc2['rooted'] and sc2['sites_used'] == sc2['sites_in_region'] > sc['sites_used'] and 'matrix' not in sc2,
+              f"tree NJ on all sites, no matrix: {sc2.get('sites_used')} sites, unrooted")
+        st, res, sc = S.call('snpmaize_tree', {'region': 'chr10:3000001-3100000', 'lines': ['B73', 'nosuchline']})
+        check(res.get('isError') and sc['error']['code'] == 'not_found' and 'nosuchline' in sc['error']['message'], 'tree with one resolvable line: not_found, names the unresolved')
+        st, res, sc = S.call('snpmaize_tree', {'region': 'chr10:3000001-4000000'})
+        mf = sc.get('matrix_files') or {}
+        paths = [os.path.join(root, 'vcf', u.rsplit('/', 1)[-1]) for u in (mf.get('csv', ''), mf.get('phylip', ''))]
+        rows = open(paths[0]).read().splitlines() if os.path.isfile(paths[0]) else []
+        phy = open(paths[1]).read().splitlines() if os.path.isfile(paths[1]) else []
+        check(sc.get('ok') and sc['n_leaves'] == 933 and 'matrix' not in sc and mf.get('csv', '').startswith(S.url.rsplit('/', 1)[0] + '/vcf/') and '/vcf/snpq_tree_chr10_' in mf['csv']
+              and len(rows) == 934 and rows[0].split(',')[1:] == [l['id'] for l in sc['leaves']] and len(rows[1].split(',')) == 934
+              and phy[:1] == [' 933'] and len(phy) == 934 and sc['newick'].count('ZmG_') == 933,
+              f"tree of the whole panel over 1 Mb: 933 leaves, matrix as CSV + PHYLIP downloads ({len(rows)} CSV rows), {sc.get('meta', {}).get('seconds')} s")
+        for p in paths:
+            if os.path.isfile(p): os.remove(p)
+        st, res, sc = S.call('snpmaize_tree', {'region': 'chr10:1-10000001', 'lines': four})
+        check(res.get('isError') and sc['error']['code'] == 'too_large' and '10,000,000' in sc['error']['message'], 'tree over more than 10 Mb: too_large')
+    if os.path.isfile(os.path.join(root, 'distance', 'zmgrin2026', 'ids.txt')):
+        st, res, sc = S.call('snpmaize_tree', {'founders': True})
+        check(sc.get('ok') and sc['mode'] == 'genome' and sc['n_leaves'] == 26 and len(sc['matrix']['distances']) == 26,
+              f"tree genome-wide of the 26 NAM founders: {sc.get('n_leaves')} leaves")
+    else:
+        skip('genome-wide IBS matrix not installed: genome-wide snpmaize_tree not checked')
 finally:
     S.stop()
 

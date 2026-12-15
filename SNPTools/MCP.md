@@ -42,6 +42,7 @@ failure is an `isError` result with `error.code` one of `invalid_params`, `not_f
 | `snpmaize_curated` | the SNPCurate registry: one record, or the list by gene, text, mark, role | `id`, `gene`, `query`, `mark`, `role`, `limit` |
 | `snpmaize_alleles` | genotypes of lines at sites, with favorable-allele carry calls for curated sites | `lines` or `founders`, `sites`, `dataset` |
 | `snpmaize_similarity` | identity-by-state: genome-wide nearest lines from the precomputed matrix, or computed in a gene/region (focal vs panel, or all pairs) | `line`, `lines`, `gene`, `region`, `mode`, `sites`, `top`, `dataset` |
+| `snpmaize_tree` | the tree SNPTree builds, as text: UPGMA (rooted, default) or neighbour-joining Newick with line-id leaves, the leaves' passport, and the distance matrix (inline up to 100 lines, else CSV and PHYLIP download links that expire with the VCFs); in a gene/region of up to 10 Mb from the genotypes on usable sites (or `qc=all`), genome-wide from the precomputed IBS matrix; named lines, the NAM founders, or every line | `lines` or `founders`, `gene`, `region`, `flank`, `mode`, `method`, `qc`, `sites`, `matrix`, `dataset` |
 | `snpmaize_gwas` | the GWAS studies (published, and GRIN traits run on this release's MAP and WiDiv lines); hits in a gene/region, by study or trait; a study's top hits; by the published threshold (GRIN traits: SimpleM, α 0.05) or `threshold` = simplem / bonferroni / fdr (q ≤ α, GRIN traits only). GRIN-trait hits carry `p_spa` (saddlepoint-corrected) with `q` and `n` instead of `p` | `gene`, `region`, `flank`, `study`, `trait`, `significant_only`, `threshold`, `alpha`, `limit` |
 
 Conventions: coordinates are 1-based on B73 v5 (chr1..chr10); genes are `Zm00001eb` ids (a transcript id or a
@@ -49,7 +50,7 @@ registry symbol such as `tga1` is accepted); lines resolve by id (`ZmG_B73`), na
 (`PI 550473`) or genotype id (`ZmG:B73`); genotypes are `ref`, `het`, `alt`, `missing`; `dataset` is
 `zmgrin2026_imp` (default) or `zmgrin2026_hq`.
 
-Caps (per call): regions up to 250,000 bp (genes up to 1 Mb for the summary), flank up to 50,000 bp, 500
+Caps (per call): regions up to 250,000 bp (genes up to 1 Mb for the summary, 10 Mb for a tree), flank up to 50,000 bp, 500
 rows, 100 lines, 50 sites, 200 carrier names, 100 similar lines. Counts in an answer cover the whole window
 even when rows are cut (`truncated: true`).
 
@@ -72,6 +73,7 @@ Environment (set where processForm.php's `PYTHON_PATH` is set):
 | `SNPMAIZE_SITE` | the request's scheme, host and folder | public URL used in permalinks (set it behind a proxy) |
 | `SNPMAIZE_MCP_MAX_CONCURRENT` | 4 | tool calls running at once; more answer `busy` with `retry_after_s` |
 | `SNPMAIZE_MCP_TIMEOUT` | 60 | seconds per call; the library stops itself and answers `timeout` |
+| `SNPTOOLS_VCF_TTL_HOURS` | 24 | hours a tree's distance matrix (`vcf/snpq_*.csv`/`.phy`) is kept, as for processForm.php's VCFs |
 | `SNPTOOLS_DEBUG` | unset | `1` adds the library's stderr to internal-error results |
 
 Every call is one line in the PHP error log (`snpmaize-mcp {"event":"tools/call","tool":...,"ms":...}`),

@@ -206,7 +206,7 @@ final class SnpMcp {
     $spec = array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('file', $errf, 'w'));   // child reads 0, writes 1 and 2
     $env = array();
     // SYSTEMROOT/WINDIR/TEMP/TMP: a Windows Python cannot start without SYSTEMROOT (absent on Linux, so a no-op there)
-    foreach (array('PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'HDF5_USE_FILE_LOCKING', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') as $k) { $v = getenv($k); if ($v !== false) $env[$k] = $v; }
+    foreach (array('PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'HDF5_USE_FILE_LOCKING', 'SNPTOOLS_VCF_TTL_HOURS', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') as $k) { $v = getenv($k); if ($v !== false) $env[$k] = $v; }
     $env['PYTHONIOENCODING'] = 'utf-8';
     $env['SNPQ_TIMEOUT'] = (string) $timeout;         // the library stops itself at the budget and answers {"error": {"code": "timeout"}}
     if (!isset($env['HDF5_USE_FILE_LOCKING'])) $env['HDF5_USE_FILE_LOCKING'] = 'FALSE';
@@ -392,6 +392,19 @@ final class SnpMcp {
           'sites' => self::str('Genome-wide matrix: all (default) or snp.', array('enum' => array('all', 'snp'))),
           'top' => self::int('Most-similar lines to return (default 20, at most 100).', 1, 100))),
         'oneOfArgs' => array('line', 'lines'), 'annotations' => self::ro()),
+      array('name' => 'snpmaize_tree', 'title' => 'Identity-by-state tree (Newick) and distance matrix',
+        'description' => 'The tree SNPTree builds, as text to take elsewhere: a UPGMA (rooted, default) or neighbour-joining (unrooted) tree in Newick, with leaves named by line id, the leaves\' names and passport, and the pairwise distance matrix (inline for up to 100 lines; past that, CSV and PHYLIP download links that expire after a day). In a gene or region (up to 10 Mb): distances from the genotypes, mean |g1 - g2| / 2 over the sites called in both lines, on usable sites (PASS, HET_ELEVATED) unless qc=all, as on the page. Genome-wide (no gene or region): 1 - the precomputed IBS similarity SNPCompare reads. Lines: named (any number), the 26 NAM founders, or, given neither, every line of the dataset.',
+        'inputSchema' => array('type' => 'object', 'properties' => array(
+          'lines' => self::lst('Lines to place in the tree (names, ids or GRIN accessions). Omit for every line.', 1000),
+          'founders' => self::bool('Use the 26 NAM founders as the lines.'),
+          'gene' => $gene, 'region' => self::str('Region on B73 v5 as chr:start-end, e.g. chr10:3000000-8000000 (commas allowed). At most 10,000,000 bp for a tree.'),
+          'flank' => $flank, 'dataset' => $ds,
+          'mode' => self::str('genome (default without a gene/region) or region.', array('enum' => array('genome', 'region'))),
+          'method' => self::str('upgma (default, rooted) or nj (neighbour-joining, unrooted).', array('enum' => array('upgma', 'nj'))),
+          'qc' => self::str('Region trees: usable (default, as SNPTree) or all sites.', array('enum' => array('usable', 'all'))),
+          'sites' => self::str('Genome-wide matrix: all (default) or snp.', array('enum' => array('all', 'snp'))),
+          'matrix' => self::bool('Include the distance matrix (default true): inline for up to 100 lines, else as CSV and PHYLIP download links.'))),
+        'annotations' => self::ro()),
       array('name' => 'snpmaize_gwas', 'title' => 'GWAS hits',
         'description' => 'GWAS results carried by GWAS Explorer: published studies (Tibbs-Cortes et al. 2024 NAM flowering, yield-component and morphology traits, on phenotypes originally measured by Hung et al. 2012a/b; each lists its phenotype_source) and GRIN traits (source "GRIN traits": Maize SNPToolBox\'s own GWAS of binary GRIN descriptors, kernel color and cob color, on this release\'s MAP and WiDiv lines; no publication yet). With no arguments: the study list. With a gene (±10 kb by default) or region, and optionally a study or trait: the hits there, significant by each study\'s published threshold (GRIN traits: SimpleM, alpha 0.05) unless threshold or significant_only say otherwise. With a study alone: its top hits genome-wide. Hits carry p for the published studies and p_spa (saddlepoint-corrected) with q (FDR) and n for the GRIN traits. Positions are B73 v5; the NAM GWAS was run on RILs, not on the lines here.',
         'inputSchema' => array('type' => 'object', 'properties' => array(

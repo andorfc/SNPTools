@@ -32,6 +32,7 @@ const SNPApi = (function () {
     ['snpmaize_curated', 'The SNPCurate registry: one record, or the list filtered by gene, text, mark (gold, silver, white) or role.', 'id, gene, query, mark, role, limit'],
     ['snpmaize_alleles', 'Genotypes of chosen lines (or the 26 NAM founders) at chosen sites, with a favorable-allele call per line for curated sites.', 'lines or founders, sites, dataset'],
     ['snpmaize_similarity', 'Identity-by-state, genome-wide from the precomputed matrix or computed within a gene or region: one line against the panel or a subset (line, optionally lines), or all pairs among named lines (lines alone).', 'line, lines, gene, region, flank, mode, sites, top, dataset'],
+    ['snpmaize_tree', 'The tree SNPTree builds, as text to take elsewhere: UPGMA (rooted, default) or neighbour-joining, in Newick with line ids as leaves, the leaves’ names and passport, and the pairwise distance matrix (inline for up to 100 lines; for more, CSV and PHYLIP download links that last a day). In a gene or region (up to 10 Mb) the distances come from the genotypes, on usable sites unless qc = all, as on the page; genome-wide they are 1 − the precomputed identity-by-state. Lines: named, the 26 NAM founders, or every line.', 'lines or founders, gene, region, flank, mode, method, qc, sites, matrix, dataset'],
     ['snpmaize_gwas', 'The GWAS studies in GWAS Explorer (published studies and GRIN traits); hits in a gene or region, by study or trait; a study’s top hits genome-wide, by its published threshold or by SimpleM, Bonferroni or FDR (GRIN traits).', 'gene, region, flank, study, trait, significant_only, threshold, alpha, limit'],
   ];
 
@@ -310,7 +311,7 @@ claude mcp add --transport http maizegdb ${MAIZEGDB_MCP}`,
           <div class="hp-gl"><dt>Variant sets</dt><dd>dataset = zmgrin2026_imp (Imputed, the default: every line called at every site) or zmgrin2026_hq (the High Quality subset of the same sites).</dd></div>
           <div class="hp-gl"><dt>Genotypes</dt><dd>Reported as ref, het, alt or missing.</dd></div>
           <div class="hp-gl"><dt>Site QC</dt><dd>By default variant lists use usable sites (PASS or HET_ELEVATED); qc = pass or all narrows or widens that. snpmaize_datasets returns the codes and the rule.</dd></div>
-          <div class="hp-gl"><dt>Caps per call</dt><dd>Regions up to 250,000 bp (genes up to 1 Mb for the gene summary), flank up to 50,000 bp, 500 rows, 100 lines, 50 sites, 200 carrier names, 100 similar lines.</dd></div>
+          <div class="hp-gl"><dt>Caps per call</dt><dd>Regions up to 250,000 bp (genes up to 1 Mb for the gene summary, 10 Mb for a tree), flank up to 50,000 bp, 500 rows, 100 lines (a tree takes any number), 50 sites, 200 carrier names, 100 similar lines.</dd></div>
           <div class="hp-gl"><dt>Truncated answers</dt><dd>Counts in an answer always cover the whole window, even when the rows are cut; truncated: true says rows were left out. Narrow the window or filter to see them.</dd></div>
           <div class="hp-gl"><dt>Time</dt><dd>A call stops after about a minute and answers timeout. Smaller regions and fewer lines answer faster.</dd></div>
         </dl>

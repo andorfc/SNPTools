@@ -43,7 +43,9 @@ DATASETS = OrderedDict([
                        'note': 'The same lines at the sites that pass the High Quality rule (>= 1 carrier and, at sites with >= 10 carriers, LD max R² >= 0.2).'}),
 ])
 CAPS = {'max_span_bp': 250000, 'max_flank_bp': 50000, 'max_rows': 500, 'default_rows': 100,
-        'max_lines': 100, 'max_sites': 50, 'max_names': 200, 'max_list': 200, 'max_top': 100}
+        'max_lines': 100, 'max_sites': 50, 'max_names': 200, 'max_list': 200, 'max_top': 100,
+        'tree_span_bp': 10_000_000, 'inline_matrix_lines': 100}
+DOWNLOAD_DIR = 'vcf'                     # the folder processForm.php serves its VCFs from; files here are pruned after a TTL
 CLASSES = ('missense', 'lof', 'splice', 'indel', 'syn', 'other')
 TIERS = ('TOP', 'HIGH', 'MODERATE', 'LOW')
 QC_SETS = {'usable': ('PASS', 'HET_ELEVATED'), 'pass': ('PASS',),
@@ -268,7 +270,7 @@ def resolve_gene(text):
                      'Resolve names to gene ids with the MaizeGDB MCP (maizegdb_resolve).', 'not_found')
 
 
-def region_or_gene(args, need=True):
+def region_or_gene(args, need=True, cap=CAPS['max_span_bp']):
     """-> dict(chrom, start, end, gene?, flank, label)."""
     flank = arg_int(args, 'flank', 0, 0, CAPS['max_flank_bp'])
     if args.get('gene'):
@@ -281,7 +283,7 @@ def region_or_gene(args, need=True):
         raise QueryError('Give a gene (id or registry symbol) or a region (chr:start-end on B73 v5).')
     else:
         return None
-    check_span(r['chrom'], r['start'], r['end'])
+    check_span(r['chrom'], r['start'], r['end'], cap)
     r['label'] = f"{r['chrom']}:{r['start']:,}-{r['end']:,}"
     return r
 
@@ -426,7 +428,7 @@ def t_datasets(args, site):
                  'grin_descriptors': sorted({g['grinDescriptor'] for g in gwas_manifest() if g.get('grinDescriptor')}),
                  'thresholds': list(GWAS_THRESHOLDS)},
         'tools': ['snpmaize_datasets', 'snpmaize_lines', 'snpmaize_line', 'snpmaize_variants', 'snpmaize_gene', 'snpmaize_carriers',
-                  'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_gwas'],
+                  'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_gwas'],
         'caps': CAPS,
         'notes': ['Genotypes: 0/0 ref, 1/0 het, 1/1 alt; the Imputed set has no missing calls, the High Quality set may.',
                   'Line names resolve by id (ZmG_B73), line name (B73), GRIN accession (PI 550473) or genotype id (ZmG:B73).',
@@ -924,6 +926,206 @@ def t_similarity(args, site):
     return out
 
 
+# ---------------------------------------------------------------- trees (mirrors js/snptree.js)
+def tree_leaf(name):
+    return {'name': name, 'children': None, 'length': 0.0, 'height': 0.0, 'size': 1}
+
+
+def _merge_matrix(D, mi, mj, new_row):
+    """Drop rows/columns mi, mj and append the merged node last, as snptree.js rebuilds its list."""
+    keep = [k for k in range(len(D)) if k != mi and k != mj]
+    m = len(keep)
+    nD = np.zeros((m + 1, m + 1))
+    nD[:m, :m] = D[np.ix_(keep, keep)]
+    nD[m, :m] = nD[:m, m] = new_row[keep]
+    return keep, nD
+
+
+def tree_upgma(D0, labels):
+    """UPGMA as snptree.js upgma(): nearest pair first in (a < b) row order, weighted-average merge."""
+    nodes = [tree_leaf(l) for l in labels]
+    D = np.array(D0, dtype=float)
+    while len(nodes) > 1:
+        m = len(nodes)
+        k = int(np.argmin(np.where(np.triu(np.ones((m, m), dtype=bool), 1), D, np.inf)))
+        mi, mj = divmod(k, m)
+        A, B, h = nodes[mi], nodes[mj], D[mi, mj] / 2
+        A['length'] = max(0.0, h - A['height']); B['length'] = max(0.0, h - B['height'])
+        U = {'name': None, 'children': [A, B], 'length': 0.0, 'height': h, 'size': A['size'] + B['size']}
+        new_row = (A['size'] * D[mi] + B['size'] * D[mj]) / (A['size'] + B['size'])
+        keep, D = _merge_matrix(D, mi, mj, new_row)
+        nodes = [nodes[k] for k in keep] + [U]
+    return nodes[0], False
+
+
+def tree_nj(D0, labels):
+    """Neighbour-joining as snptree.js nj(); the last two nodes are joined under a display root (the tree is unrooted)."""
+    nodes = [tree_leaf(l) for l in labels]
+    D = np.array(D0, dtype=float)
+    while len(nodes) > 2:
+        m = len(nodes)
+        r = np.cumsum(D, axis=1)[:, -1]                # sequential sums, as the page adds them
+        Q = (m - 2) * D - r[:, None] - r[None, :]
+        k = int(np.argmin(np.where(np.triu(np.ones((m, m), dtype=bool), 1), Q, np.inf)))
+        mi, mj = divmod(k, m)
+        A, B, dij = nodes[mi], nodes[mj], D[mi, mj]
+        la = 0.5 * dij + (r[mi] - r[mj]) / (2 * (m - 2))
+        A['length'] = max(0.0, la); B['length'] = max(0.0, dij - la)
+        U = {'name': None, 'children': [A, B], 'length': 0.0, 'height': 0.0, 'size': A['size'] + B['size']}
+        keep, D = _merge_matrix(D, mi, mj, 0.5 * (D[mi] + D[mj] - dij))
+        nodes = [nodes[k] for k in keep] + [U]
+    if len(nodes) == 1: return nodes[0], True
+    A, B, d = nodes[0], nodes[1], D[0, 1]
+    A['length'] = B['length'] = max(0.0, d / 2)
+    return {'name': None, 'children': [A, B], 'length': 0.0, 'height': 0.0, 'size': A['size'] + B['size']}, True
+
+
+def _fixed5(x):
+    """JavaScript toFixed(5): the exact value rounded, ties away from zero."""
+    from decimal import Decimal, ROUND_HALF_UP
+    return str(Decimal(float(x)).quantize(Decimal('0.00001'), rounding=ROUND_HALF_UP))
+
+
+def tree_newick(root):
+    """Newick as snptree.js toNewick(): every leaf carries a length, an internal node only a non-zero one."""
+    def name(s): return "'" + s.replace("'", "''") + "'" if re.search(r"[\s(),:;']", s) else s
+    def rec(nd):
+        if not nd['children']: return name(nd['name']) + ':' + _fixed5(nd['length'] or 0)
+        return '(' + ','.join(rec(c) for c in nd['children']) + ')' + (':' + _fixed5(nd['length']) if nd['length'] else '')
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), 4 * root['size'] + 100))   # a caterpillar tree is size deep
+    return rec(root) + ';'
+
+
+def region_distance(st, ids, a, b, keep_mask, chunk=8192):
+    """IBS distance as snptree.js ibsMatrix(): mean |g1 - g2| / 2 over sites called in both lines, 1 when none are.
+    -> (D, C co-called counts, sites used, informative sites). Sites are taken in chunks, so a 10 Mb region of the
+    whole panel stays in a few hundred MB; float32 products are exact for counts up to 2^24, summed in float64."""
+    n = len(ids)
+    C = np.zeros((n, n)); S = np.zeros((n, n))
+    used = informative = 0
+    idx = np.flatnonzero(keep_mask)
+    for c0 in range(0, len(idx), chunk):
+        sel = idx[c0:c0 + chunk]
+        lo, hi = a + int(sel[0]), a + int(sel[-1]) + 1
+        G = np.stack([st.f[s][lo:hi] if s in st.f else np.full(hi - lo, 3, dtype=np.int8) for s in ids])[:, sel - (lo - a)]
+        I0, I1, I2 = ((G == v).astype(np.float32) for v in (0, 1, 2))
+        called = I0 + I1 + I2
+        C += called @ called.T
+        S += (I0 @ I1.T + I1 @ I2.T).astype(np.float64) + 2.0 * (I0 @ I2.T)
+        nonmiss = called.sum(axis=0)
+        kinds = (I0.sum(axis=0) > 0).astype(int) + (I1.sum(axis=0) > 0) + (I2.sum(axis=0) > 0)
+        informative += int(((nonmiss > 1) & (kinds > 1)).sum())
+        used += len(sel)
+    S = S + S.T                                        # sum of |g1 - g2| over co-called sites
+    with np.errstate(divide='ignore', invalid='ignore'):
+        D = np.where(C > 0, (S / 2.0) / np.where(C > 0, C, 1), 1.0)
+    np.fill_diagonal(D, 0.0)
+    return D, C, used, informative
+
+
+def write_matrix_files(D, ids, site, stem):
+    """The distance matrix as downloads beside the VCFs: CSV (header row of ids) and relaxed PHYLIP (full ids, not cut
+    to 10 characters, so ZmG_C_Ames28398 and its neighbours stay distinct). -> {format: url}; removes its own files
+    older than SNPTOOLS_VCF_TTL_HOURS (default 24, as processForm.php)."""
+    d = os.path.join(ROOT, DOWNLOAD_DIR)
+    if not os.path.isdir(d) or not os.access(d, os.W_OK):
+        return {'unavailable': 'The download folder is not writable on this server.'}
+    try: ttl = float(os.environ.get('SNPTOOLS_VCF_TTL_HOURS') or 24)
+    except ValueError: ttl = 24.0
+    if ttl > 0:
+        cutoff = time.time() - ttl * 3600
+        for f in os.listdir(d):
+            if re.match(r'^snpq_[A-Za-z0-9_]+\.(csv|phy)$', f):
+                p = os.path.join(d, f)
+                try:
+                    if os.path.getmtime(p) < cutoff: os.remove(p)
+                except OSError: pass
+    base = f'snpq_{stem}_{int(time.time())}_{os.urandom(6).hex()}'
+    fmt = lambda v: f'{v:.6f}'
+    with open(os.path.join(d, base + '.csv'), 'w', newline='') as fh:
+        fh.write('line,' + ','.join(ids) + '\n')
+        for i, row in zip(ids, D): fh.write(i + ',' + ','.join(fmt(v) for v in row) + '\n')
+    with open(os.path.join(d, base + '.phy'), 'w', newline='') as fh:
+        fh.write(f' {len(ids)}\n')
+        for i, row in zip(ids, D): fh.write(i + '  ' + ' '.join(fmt(v) for v in row) + '\n')
+    url = (site or '') + DOWNLOAD_DIR + '/' + base
+    return {'csv': url + '.csv', 'phylip': url + '.phy', 'expires_hours': ttl if ttl > 0 else None,
+            'note': 'PHYLIP is the relaxed form (full line ids, space-separated), which PHYLIP-reading tools such as FastME, '
+                    'ape and phangorn accept; distances to 6 decimals.'}
+
+
+def t_tree(args, site):
+    mode = arg_enum(args, 'mode', ['genome', 'region'], 'region' if (args.get('region') or args.get('gene')) else 'genome')
+    method = arg_enum(args, 'method', ['upgma', 'nj'], 'upgma')
+    with_matrix = str(args.get('matrix', 'true')).lower() not in ('0', 'false', 'no')
+    cat = catalog()
+    founders = str(args.get('founders', '')).lower() in ('1', 'true', 'yes')
+    unresolved = []
+    if founders:
+        ids = ['ZmG_' + f for f in family().get('namFounders', []) if 'ZmG_' + f in cat]
+    elif args.get('lines'):
+        ids, unresolved = resolve_lines(args['lines'], cap=len(cat))
+    else:
+        ids = None                                     # every line of the dataset (region) or of the matrix (genome)
+    out = {'mode': mode, 'method': method, 'rooted': method == 'upgma', 'unresolved_lines': unresolved or None}
+    if mode == 'genome':
+        which = arg_enum(args, 'sites', ['all', 'snp'], 'all')
+        d = os.path.join(ROOT, 'distance', FAMILY)
+        if not os.path.isfile(os.path.join(d, 'ids.txt')):
+            raise QueryError('The genome-wide similarity matrix is not installed on this server.', 'unavailable')
+        all_ids = [l.strip() for l in open(os.path.join(d, 'ids.txt')) if l.strip()]
+        if ids is None: ids = all_ids
+        missing = [s for s in ids if s not in all_ids]
+        ids = [s for s in ids if s in all_ids]
+        if len(ids) < 2: raise QueryError('Give at least two lines that are in the genome-wide IBS set.', 'not_found')
+        _, rows = similarity_rows(ids, which)
+        pos = {s: all_ids.index(s) for s in ids}
+        D = np.array([[1.0 - rows[s][pos[t]] for t in ids] for s in ids])
+        np.fill_diagonal(D, 0.0)
+        ibs = json.load(open(os.path.join(d, 'ibs_summary.json'))) if os.path.isfile(os.path.join(d, 'ibs_summary.json')) else {}
+        out.update({'sites': which, 'sites_used': ibs.get('sites_all' if which == 'all' else 'sites_snp'),
+                    'not_in_matrix': missing or None,
+                    'distance': 'genome-wide 1 - identity-by-state, from the precomputed matrix SNPCompare reads',
+                    'links': links_for(site, snpcompare=route('snpcompare'), snptree=route('snptree'))})
+    else:
+        qc = arg_enum(args, 'qc', ['usable', 'all'], 'usable')
+        r = region_or_gene(args, cap=CAPS['tree_span_bp'])
+        ds = arg_dataset(args)
+        st = Store(r['chrom'], ds)
+        a, b = st.span(r['start'], r['end'])
+        if b <= a: raise QueryError(f'No sites in {r["label"]} ({ds}).', 'not_found')
+        if ids is None: ids = list(st.samples)
+        if len(ids) < 2: raise QueryError('Give at least two lines that resolve.' + (f' Unresolved: {", ".join(unresolved)}.' if unresolved else ''),
+                                          'not_found' if unresolved else 'invalid_params')
+        if qc == 'usable':
+            het, hom, _ = st.qc_arrays(a, b)
+            keep = np.array([site_qc(int(h), int(o)) in QC_SETS['usable'] for h, o in zip(het, hom)], dtype=bool)
+        else:
+            keep = np.ones(b - a, dtype=bool)
+        if not keep.any(): raise QueryError(f'No usable sites in {r["label"]}; ask qc=all to use every site.', 'not_found')
+        D, C, used, informative = region_distance(st, ids, a, b, keep)
+        iu = np.triu_indices(len(ids), 1)
+        out.update({'dataset': ds, 'region': {k: r[k] for k in ('chrom', 'start', 'end', 'label', 'gene', 'flank') if k in r},
+                    'qc': qc, 'sites_in_region': b - a, 'sites_used': used, 'informative_sites': informative,
+                    'mean_sites_co_called': round(float(C[iu].mean()), 1), 'min_sites_co_called': int(C[iu].min()),
+                    'distance': 'mean |g1 - g2| / 2 over the sites called in both lines (g: 0 ref, 1 het, 2 alt); 1 when none are; '
+                                'usable sites (PASS, HET_ELEVATED) unless qc=all, as SNPTree does',
+                    'links': links_for(site, snpversity=region_route(r, ds), snptree=route('snptree'), snpcompare=route('snpcompare'))})
+    root, _ = (tree_nj if method == 'nj' else tree_upgma)(D, ids)
+    out['newick'] = tree_newick(root)
+    small = len(ids) <= CAPS['max_lines']               # past 100 leaves: id, name, GRIN accession, subpopulation only
+    out['leaves'] = [(line_brief(cat[s]) if small else {k: cat[s].get(k) for k in ('id', 'label', 'grin', 'subpop')}) if s in cat else {'id': s}
+                     for s in ids]
+    out['n_leaves'] = len(ids)
+    if with_matrix and len(ids) <= CAPS['inline_matrix_lines']:
+        out['matrix'] = {'labels': ids, 'distances': [[round(float(v), 6) for v in row] for row in D]}
+    elif with_matrix:                                   # 933 x 933 is ~9 MB of JSON: a download, not an answer
+        out['matrix_files'] = write_matrix_files(D, ids, site, 'tree_' + (out.get('region', {}).get('chrom') or 'genome'))
+    out['note'] = ('Leaves are line ids (ZmG_...); leaves gives their names, GRIN accessions and passport. '
+                   + ('UPGMA: rooted, ultrametric.' if method == 'upgma' else 'Neighbour-joining: unrooted; the root shown joins the last two nodes.'))
+    return out
+
+
 GWAS_THRESHOLDS = ('default', 'simplem', 'bonferroni', 'fdr')
 
 
@@ -1035,7 +1237,7 @@ def t_gwas(args, site):
 
 TOOLS = {'snpmaize_datasets': t_datasets, 'snpmaize_lines': t_lines, 'snpmaize_line': t_line, 'snpmaize_variants': t_variants,
          'snpmaize_gene': t_gene, 'snpmaize_carriers': t_carriers, 'snpmaize_curated': t_curated, 'snpmaize_alleles': t_alleles,
-         'snpmaize_similarity': t_similarity, 'snpmaize_gwas': t_gwas}
+         'snpmaize_similarity': t_similarity, 'snpmaize_tree': t_tree, 'snpmaize_gwas': t_gwas}
 
 
 def run(tool, args, site=''):
