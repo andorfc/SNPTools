@@ -206,7 +206,7 @@ final class SnpMcp {
     $spec = array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('file', $errf, 'w'));   // child reads 0, writes 1 and 2
     $env = array();
     // SYSTEMROOT/WINDIR/TEMP/TMP: a Windows Python cannot start without SYSTEMROOT (absent on Linux, so a no-op there)
-    foreach (array('PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'HDF5_USE_FILE_LOCKING', 'SNPTOOLS_VCF_TTL_HOURS', 'SNPTOOLS_DOWNLOAD_MAX_MB', 'SNPTOOLS_DOWNLOAD_MAX_FILES', 'SNPTOOLS_DOWNLOAD_GRACE_S', 'SNPTOOLS_DOWNLOAD_MIN_FREE_MB', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') as $k) { $v = getenv($k); if ($v !== false) $env[$k] = $v; }
+    foreach (array('PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'HDF5_USE_FILE_LOCKING', 'SNPTOOLS_VCF_TTL_HOURS', 'SNPTOOLS_DOWNLOAD_MAX_MB', 'SNPTOOLS_DOWNLOAD_MAX_FILES', 'SNPTOOLS_DOWNLOAD_GRACE_S', 'SNPTOOLS_DOWNLOAD_MIN_FREE_MB', 'SNPMAIZE_GENOTYPES_MAX_CELLS', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP') as $k) { $v = getenv($k); if ($v !== false) $env[$k] = $v; }
     $env['PYTHONIOENCODING'] = 'utf-8';
     $env['SNPQ_TIMEOUT'] = (string) $timeout;         // the library stops itself at the budget and answers {"error": {"code": "timeout"}}
     if (!isset($env['HDF5_USE_FILE_LOCKING'])) $env['HDF5_USE_FILE_LOCKING'] = 'FALSE';
@@ -406,6 +406,15 @@ final class SnpMcp {
           'sites' => self::str('Genome-wide matrix: all (default) or snp.', array('enum' => array('all', 'snp'))),
           'matrix' => self::bool('Include the distance matrix (default true): inline for up to 100 lines, else as CSV and PHYLIP download links.'))),
         'annotations' => self::ro()),
+      array('name' => 'snpmaize_genotypes', 'title' => 'Genotypes in bulk: the SNPVersity VCF',
+        'description' => 'The genotype table SNPVersity builds for a gene or region and a set of lines, as a gzipped VCF download (the same file the page builds: every site, genotypes 0/0, 1/0, 1/1, ./., and INFO with the annotations, AI scores and NHET/NHOM/SITEQC). Any region length, up to 200,000,000 genotypes (sites x lines) per call: the whole panel over about 15 Mb, or 100 lines over a whole chromosome. Small requests (up to 20,000 genotypes) also answer inline, one character per line per site. Lines: named (any number), the 26 NAM founders, or, given neither, every line. The link lasts up to a day.',
+        'inputSchema' => array('type' => 'object', 'properties' => array(
+          'gene' => $gene, 'region' => self::str('Region on B73 v5 as chr:start-end, e.g. chr10:3000000-8000000 (commas allowed). Any length, within the genotype cap.'),
+          'flank' => $flank, 'dataset' => $ds,
+          'lines' => self::lst('Lines (names, ids or GRIN accessions). Omit for every line.', 1000),
+          'founders' => self::bool('Use the 26 NAM founders as the lines.'),
+          'vcf' => self::bool('Write the VCF file (default true). False answers inline only, for up to 20,000 genotypes.'))),
+        'oneOfArgs' => array('gene', 'region'), 'annotations' => self::ro()),
       array('name' => 'snpmaize_gwas', 'title' => 'GWAS hits',
         'description' => 'GWAS results carried by GWAS Explorer: published studies (Tibbs-Cortes et al. 2024 NAM flowering, yield-component and morphology traits, on phenotypes originally measured by Hung et al. 2012a/b; each lists its phenotype_source) and GRIN traits (source "GRIN traits": Maize SNPToolBox\'s own GWAS of binary GRIN descriptors, kernel color and cob color, on this release\'s MAP and WiDiv lines; no publication yet). With no arguments: the study list. With a gene (±10 kb by default) or region, and optionally a study or trait: the hits there, significant by each study\'s published threshold (GRIN traits: SimpleM, alpha 0.05) unless threshold or significant_only say otherwise. With a study alone: its top hits genome-wide. Hits carry p for the published studies and p_spa (saddlepoint-corrected) with q (FDR) and n for the GRIN traits. Positions are B73 v5; the NAM GWAS was run on RILs, not on the lines here.',
         'inputSchema' => array('type' => 'object', 'properties' => array(

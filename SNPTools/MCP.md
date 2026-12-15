@@ -43,6 +43,7 @@ failure is an `isError` result with `error.code` one of `invalid_params`, `not_f
 | `snpmaize_alleles` | genotypes of lines at sites, with favorable-allele carry calls for curated sites | `lines` or `founders`, `sites`, `dataset` |
 | `snpmaize_similarity` | identity-by-state: genome-wide nearest lines from the precomputed matrix, or computed in a gene/region on usable sites unless `qc=all`, as SNPCompare (focal vs panel, or all pairs) | `line`, `lines`, `gene`, `region`, `mode`, `sites`, `qc`, `top`, `dataset` |
 | `snpmaize_tree` | the tree SNPTree builds, as text: UPGMA (rooted, default) or neighbour-joining Newick with line-id leaves, the leaves' passport, and the distance matrix (inline up to 100 lines, else CSV and PHYLIP download links that expire with the VCFs); in a gene/region of up to 10 Mb from the genotypes on usable sites (or `qc=all`), genome-wide from the precomputed IBS matrix; named lines, the NAM founders, or every line | `lines` or `founders`, `gene`, `region`, `flank`, `mode`, `method`, `qc`, `sites`, `matrix`, `dataset` |
+| `snpmaize_genotypes` | the SNPVersity VCF of a gene/region for a set of lines, as a gzipped download (identical to the page's), any length up to 200 M genotypes (sites × lines); small requests (≤ 20,000) also inline, one character per line per site | `gene` or `region`, `flank`, `lines` or `founders`, `dataset`, `vcf` |
 | `snpmaize_gwas` | the GWAS studies (published, and GRIN traits run on this release's MAP and WiDiv lines); hits in a gene/region, by study or trait; a study's top hits; by the published threshold (GRIN traits: SimpleM, α 0.05) or `threshold` = simplem / bonferroni / fdr (q ≤ α, GRIN traits only). GRIN-trait hits carry `p_spa` (saddlepoint-corrected) with `q` and `n` instead of `p` | `gene`, `region`, `flank`, `study`, `trait`, `significant_only`, `threshold`, `alpha`, `limit` |
 
 Conventions: coordinates are 1-based on B73 v5 (chr1..chr10); genes are `Zm00001eb` ids (a transcript id or a
@@ -78,6 +79,7 @@ Environment (set where processForm.php's `PYTHON_PATH` is set):
 | `SNPTOOLS_DOWNLOAD_MAX_FILES` | 2000 | the same, by number of files |
 | `SNPTOOLS_DOWNLOAD_GRACE_S` | 300 | a download this new is never removed early (a page may still be fetching it); when the folder is full of new files, new matrices and queries are refused instead |
 | `SNPTOOLS_DOWNLOAD_MIN_FREE_MB` | 2048 | nothing is written when the disk would keep less free; a tree is still answered |
+| `SNPMAIZE_GENOTYPES_MAX_CELLS` | 2e8 | the most genotypes (sites × lines) one `snpmaize_genotypes` call builds (~13 M/s, ~0.28 bytes each gzipped) |
 | `SNPTOOLS_DEBUG` | unset | `1` adds the library's stderr to internal-error results |
 
 Every call is one line in the PHP error log (`snpmaize-mcp {"event":"tools/call","tool":...,"ms":...}`),

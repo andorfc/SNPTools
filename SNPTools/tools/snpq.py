@@ -44,7 +44,9 @@ DATASETS = OrderedDict([
 ])
 CAPS = {'max_span_bp': 250000, 'max_flank_bp': 50000, 'max_rows': 500, 'default_rows': 100,
         'max_lines': 100, 'max_sites': 50, 'max_names': 200, 'max_list': 200, 'max_top': 100,
-        'tree_span_bp': 10_000_000, 'inline_matrix_lines': 100}
+        'tree_span_bp': 10_000_000, 'inline_matrix_lines': 100, 'inline_genotype_cells': 20_000}
+# The VCF a call may build (sites x lines): ~13 M calls/s and ~0.28 bytes/call gzipped, so 2e8 is ~15 s and ~56 MB
+GENOTYPES_MAX_CELLS = int(float(os.environ.get('SNPMAIZE_GENOTYPES_MAX_CELLS') or 2e8))
 DOWNLOAD_DIR = 'vcf'                     # the folder processForm.php serves its VCFs from; files here are pruned after a TTL
 CLASSES = ('missense', 'lof', 'splice', 'indel', 'syn', 'other')
 TIERS = ('TOP', 'HIGH', 'MODERATE', 'LOW')
@@ -428,7 +430,7 @@ def t_datasets(args, site):
                  'grin_descriptors': sorted({g['grinDescriptor'] for g in gwas_manifest() if g.get('grinDescriptor')}),
                  'thresholds': list(GWAS_THRESHOLDS)},
         'tools': ['snpmaize_datasets', 'snpmaize_lines', 'snpmaize_line', 'snpmaize_variants', 'snpmaize_gene', 'snpmaize_carriers',
-                  'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_gwas'],
+                  'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_genotypes', 'snpmaize_gwas'],
         'caps': CAPS,
         'notes': ['Genotypes: 0/0 ref, 1/0 het, 1/1 alt; the Imputed set has no missing calls, the High Quality set may.',
                   'Line names resolve by id (ZmG_B73), line name (B73), GRIN accession (PI 550473) or genotype id (ZmG:B73).',
@@ -1052,11 +1054,12 @@ def download_budget():
             'min_free': env_num('SNPTOOLS_DOWNLOAD_MIN_FREE_MB', 2048) * 1e6}
 
 
-def make_room(d, need_bytes, need_files, lim):
+def make_room(d, need_bytes, need_files, lim, keep=None):
     """Remove expired downloads, then the oldest past the grace period (a file set at a time) until need_bytes and
-    need_files fit. -> None when there is room, else the reason there is not."""
+    need_files fit; the file set named `keep` (a stem, snpv_... or snpq_...) is never removed.
+    -> None when there is room, else the reason there is not."""
     if need_bytes > lim['max_bytes'] or need_files > lim['max_files']:
-        return f'the matrix ({need_bytes / 1e6:.0f} MB) is larger than the download budget of this server'
+        return f'the file ({need_bytes / 1e6:.0f} MB) would be larger than the download budget of this server'
     now, sets = time.time(), {}
     for f in os.listdir(d):
         m = DOWNLOAD_RE.match(f)
@@ -1070,11 +1073,13 @@ def make_room(d, need_bytes, need_files, lim):
         for p in e['paths']:
             try: os.remove(p)
             except OSError: pass
+    kept = sets.pop(keep, None)
     live = []
     for e in sets.values():
         if lim['ttl_h'] > 0 and e['mtime'] < now - lim['ttl_h'] * 3600: drop(e)
         else: live.append(e)
     live.sort(key=lambda e: e['mtime'])
+    if kept: need_bytes += kept['bytes']; need_files += len(kept['paths'])
     total, count = sum(e['bytes'] for e in live), sum(len(e['paths']) for e in live)
     while live and live[0]['mtime'] < now - lim['grace_s'] and (total + need_bytes > lim['max_bytes'] or count + need_files > lim['max_files']):
         e = live.pop(0); drop(e); total -= e['bytes']; count -= len(e['paths'])
@@ -1099,7 +1104,7 @@ def write_matrix_files(D, ids, site, stem):
     need = 2 * (n * (n * 9 + 2) + n * 20 + 40)          # both files: n x n values of "0.123456" plus a separator, and the ids
     why = make_room(d, need, 2, lim)
     if why:
-        return {'unavailable': f'The distance matrix file was not written: {why}. Name at most '
+        return {'unavailable': f'The distance matrix file was not written: {why.replace("the file", "the matrix")}. Name at most '
                                f'{CAPS["inline_matrix_lines"]} lines to get it inline, or try again later.'}
     base = f'snpq_{stem}_{int(time.time())}_{os.urandom(6).hex()}'
     fmt = lambda v: f'{v:.6f}'
@@ -1195,6 +1200,90 @@ def t_tree(args, site):
     out['note'] = ('Leaves are line ids (ZmG_...); leaves gives their names, GRIN accessions and passport. '
                    + ('UPGMA: rooted, ultrametric.' if method == 'upgma' else 'Neighbour-joining: unrooted; the root shown joins the last two nodes.'))
     return out
+
+
+def t_genotypes(args, site):
+    """SNPVersity's VCF for a gene or region and a set of lines, built by h5_to_vcf.py exactly as processForm.php builds
+    it (every site, with NHET/NHOM/SITEQC in INFO), as a download under the shared budget; small requests also inline."""
+    r = region_or_gene(args, cap=10 ** 9)               # bounded by sites x lines below, not by span
+    ds = arg_dataset(args)
+    st = Store(r['chrom'], ds)
+    cat = catalog()
+    unresolved = []
+    if str(args.get('founders', '')).lower() in ('1', 'true', 'yes'):
+        ids = ['ZmG_' + f for f in family().get('namFounders', []) if 'ZmG_' + f in cat]
+    elif args.get('lines'):
+        ids, unresolved = resolve_lines(args['lines'], cap=len(cat))
+    else:
+        ids = list(st.samples)
+    missing = [i for i in ids if i not in st.f]
+    ids = [i for i in ids if i in st.f]
+    if not ids: raise QueryError('None of the lines is in this dataset.' + (f' Unresolved: {", ".join(unresolved)}.' if unresolved else ''), 'not_found')
+    a, b = st.span(r['start'], r['end'])
+    n_sites, cells = b - a, (b - a) * len(ids)
+    if n_sites == 0: raise QueryError(f'No sites in {r["label"]} ({ds}).', 'not_found')
+    if cells > GENOTYPES_MAX_CELLS:
+        raise QueryError(f'{n_sites:,} sites x {len(ids)} lines = {cells:,} genotypes; at most {GENOTYPES_MAX_CELLS:,} per call. '
+                         'Ask for a smaller region or fewer lines, or page through the region.', 'too_large')
+    want_vcf = str(args.get('vcf', 'true')).lower() not in ('0', 'false', 'no')
+    small = cells <= CAPS['inline_genotype_cells']
+    if not want_vcf and not small:
+        raise QueryError(f'{cells:,} genotypes are too many to answer inline (at most {CAPS["inline_genotype_cells"]:,}); '
+                         'leave vcf on to get them as a VCF file.', 'too_large')
+    out = {'dataset': ds, 'region': {k: r[k] for k in ('chrom', 'start', 'end', 'label', 'gene', 'flank') if k in r},
+           'sites': n_sites, 'lines': len(ids), 'genotypes': cells, 'unresolved_lines': unresolved or None,
+           'not_in_dataset': missing or None,
+           'links': links_for(site, snpversity=region_route(r, ds))}
+    if small:
+        het, hom, _ = st.qc_arrays(a, b)
+        G = np.stack([st.f[s][a:b] for s in ids])
+        code = np.array(list('012.'))
+        out['table'] = {'lines': ids, 'encoding': 'gt: one character per line, in the order of lines: 0 = ref (0/0), 1 = het, 2 = alt (1/1), . = missing',
+                        'rows': [{'pos': int(st.pos[a + j]), 'ref': st.f['REF'][a + j].decode(), 'alt': st.f['ALT'][a + j].decode(),
+                                  'site_qc': site_qc(int(het[j]), int(hom[j])), 'gt': ''.join(code[np.clip(G[:, j], 0, 3)])}
+                                 for j in range(n_sites)]}
+    if want_vcf:
+        out['vcf'] = write_genotype_vcf(st, r, ids, site, cells)
+    out['note'] = ('The VCF is the one SNPVersity builds: every site of the window, genotypes 0/0, 1/0, 1/1, ./., and INFO with the '
+                   'annotations, AI scores and NHET/NHOM/SITEQC (site QC over all lines of the release; filter on SITEQC for usable sites).')
+    return out
+
+
+def write_genotype_vcf(st, r, ids, site, cells):
+    """Run h5_to_vcf.py (as processForm.php does) into the download folder, within the shared budget and the call's time."""
+    import subprocess
+    d = os.path.join(ROOT, DOWNLOAD_DIR)
+    if not os.path.isdir(d) or not os.access(d, os.W_OK):
+        return {'unavailable': 'The download folder is not writable on this server.'}
+    lim = download_budget()
+    stem = f'snpv_api_{int(time.time())}_{os.urandom(6).hex()}_{r["start"]}_{r["end"]}'
+    why = make_room(d, int(cells * 0.35) + 4096, 2, lim)  # ~0.28 bytes per genotype gzipped, with headroom
+    if why:
+        return {'unavailable': f'The VCF was not written: {why}. Ask for a smaller region or fewer lines, or try again later.'}
+    vcf, acc = os.path.join(d, stem + '.vcf.gz'), os.path.join(d, stem + '.vcf.gz.acc.json')
+    budget = float(os.environ.get('SNPQ_TIMEOUT') or 0)
+    left = budget - (time.time() - T_START) - 2 if budget > 0 else None
+    ok = False
+    try:
+        with open(acc, 'w') as fh: json.dump(ids, fh)
+        p = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'h5_to_vcf.py'), st.path, vcf, str(r['start']), str(r['end']), acc],
+                           capture_output=True, text=True, cwd=ROOT, timeout=left)
+        m = re.search(r'^variants:\s*(\d+)', p.stdout or '', re.M)
+        ok = p.returncode == 0 and os.path.isfile(vcf)
+        if not ok:
+            if 'TOO_LARGE' in (p.stdout or ''): raise QueryError('The VCF is too large to build on this server; ask for less.', 'too_large')
+            raise QueryError('The VCF could not be built on this server.', 'unavailable')
+    except subprocess.TimeoutExpired:
+        raise QueryError('Building the VCF took longer than this call may run; ask for a smaller region or fewer lines.', 'timeout')
+    finally:
+        for p_ in ([acc] if ok else [acc, vcf]):
+            try: os.remove(p_)
+            except OSError: pass
+    make_room(d, 0, 0, lim, keep=stem)                   # back under the budget, never taking this VCF
+    return {'url': (site or '') + DOWNLOAD_DIR + '/' + stem + '.vcf.gz', 'bytes': os.path.getsize(vcf),
+            'variants': int(m.group(1)) if m else None, 'format': 'VCF 4.2, gzip',
+            'expires_hours': lim['ttl_h'] if lim['ttl_h'] > 0 else None,
+            'note': 'Download soon: the file lasts up to expires_hours, and may go sooner when the server needs the room.'}
 
 
 GWAS_THRESHOLDS = ('default', 'simplem', 'bonferroni', 'fdr')
@@ -1308,7 +1397,7 @@ def t_gwas(args, site):
 
 TOOLS = {'snpmaize_datasets': t_datasets, 'snpmaize_lines': t_lines, 'snpmaize_line': t_line, 'snpmaize_variants': t_variants,
          'snpmaize_gene': t_gene, 'snpmaize_carriers': t_carriers, 'snpmaize_curated': t_curated, 'snpmaize_alleles': t_alleles,
-         'snpmaize_similarity': t_similarity, 'snpmaize_tree': t_tree, 'snpmaize_gwas': t_gwas}
+         'snpmaize_similarity': t_similarity, 'snpmaize_tree': t_tree, 'snpmaize_genotypes': t_genotypes, 'snpmaize_gwas': t_gwas}
 
 
 def run(tool, args, site=''):

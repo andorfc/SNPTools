@@ -10,7 +10,7 @@ pages are built from: carriers, composite, tier and site QC of registry entries 
 js/snpcurate.data.js; permalinks must point at this server; caps must refuse; rows must be sorted
 as documented. Tool cases that need a variant store skip when that chromosome's store is not
 installed. Exit 1 on a failure."""
-import json, os, re, socket, subprocess, sys, time, urllib.error, urllib.request
+import gzip, json, os, re, socket, subprocess, sys, time, urllib.error, urllib.request
 
 root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..', '..'))
 PHP = os.environ.get('PHP_BIN') or 'php'
@@ -122,12 +122,12 @@ try:
     tools = r['result']['tools']
     names = [t['name'] for t in tools]
     expect = ['snpmaize_datasets', 'snpmaize_lines', 'snpmaize_line', 'snpmaize_variants', 'snpmaize_gene', 'snpmaize_carriers',
-              'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_gwas']
-    check(names == expect, f'tools/list: {len(tools)} tools, the eleven in order')
+              'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_genotypes', 'snpmaize_gwas']
+    check(names == expect, f'tools/list: {len(tools)} tools, the twelve in order')
     check(all(t['inputSchema'].get('type') == 'object' and t['description'] and t['title'] and t['annotations'].get('readOnlyHint') is True
               and t['annotations'].get('destructiveHint') is False for t in tools), 'every tool: object schema, title, description, read-only annotations')
     listed = subprocess.run([PY, '-I', os.path.join(root, 'tools', 'snpq.py'), '--list'], capture_output=True, text=True).stdout.split()
-    check(listed == expect, 'tools/snpq.py --list names the same eleven tools')
+    check(listed == expect, 'tools/snpq.py --list names the same twelve tools')
     st, h, body = S.http('POST', json.dumps([{'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
                                              {'jsonrpc': '2.0', 'method': 'notifications/x'}]))
     b = json.loads(body)
@@ -343,6 +343,19 @@ try:
               f"tree of the whole panel over 1 Mb: 933 leaves, matrix as CSV + PHYLIP downloads ({len(rows)} CSV rows), {sc.get('meta', {}).get('seconds')} s")
         for p in paths:
             if os.path.isfile(p): os.remove(p)
+        st, res, sc = S.call('snpmaize_genotypes', {'region': 'chr10:3000001-3002000', 'lines': four + ['nosuchline']})
+        vp = os.path.join(root, 'vcf', (sc.get('vcf') or {}).get('url', '/').rsplit('/', 1)[-1])
+        body = [l.rstrip('\n').split('\t') for l in gzip.open(vp, 'rt') if not l.startswith('##')] if os.path.isfile(vp) else [[]]
+        gtc = {'0/0': '0', '1/0': '1', '1/1': '2', './.': '.'}
+        check(sc.get('ok') and sc['lines'] == 4 and sc['unresolved_lines'] == ['nosuchline'] and sc['vcf']['url'].startswith(S.url.rsplit('/', 1)[0] + '/vcf/snpv_api_')
+              and body[0][9:] == sc['table']['lines'] and [''.join(gtc[g] for g in r[9:]) for r in body[1:]] == [x['gt'] for x in sc['table']['rows']]
+              and len(body) - 1 == sc['sites'] == sc['vcf']['variants'] and all('SITEQC=' in r[7] for r in body[1:]),
+              f"genotypes: a {sc.get('sites')}-site VCF of 4 lines (SITEQC in INFO), inline table = VCF, unresolved line named")
+        if os.path.isfile(vp): os.remove(vp)
+        st, res, sc = S.call('snpmaize_genotypes', {'region': 'chr10:1-150000000'})
+        check(res.get('isError') and sc['error']['code'] == 'too_large' and 'genotypes' in sc['error']['message'], 'genotypes over the cap (all lines, whole chromosome): too_large')
+        st, res, sc = S.call('snpmaize_genotypes', {'region': 'chr10:3000001-3100000', 'vcf': False})
+        check(res.get('isError') and sc['error']['code'] == 'too_large' and 'inline' in sc['error']['message'], 'genotypes inline only, past 20,000: too_large')
         st, res, sc = S.call('snpmaize_tree', {'region': 'chr10:1-10000001', 'lines': four})
         check(res.get('isError') and sc['error']['code'] == 'too_large' and '10,000,000' in sc['error']['message'], 'tree over more than 10 Mb: too_large')
     if os.path.isfile(os.path.join(root, 'distance', 'zmgrin2026', 'ids.txt')):
