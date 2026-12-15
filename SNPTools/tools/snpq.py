@@ -1023,35 +1023,102 @@ def region_distance(st, ids, a, b, keep_mask, chunk=8192):
     return D, C, used, informative
 
 
+# Every download in the folder, ours and processForm.php's VCFs: one budget for both (processForm.php has the twin).
+DOWNLOAD_RE = re.compile(r'^((?:snpq|snpv)_[A-Za-z0-9_]+)\.(?:csv|phy|vcf|vcf\.gz|vcf\.acc\.json|vcf\.gz\.acc\.json)(?:\.tmp)?$')
+
+
+def env_num(key, default):
+    try: return float(os.environ.get(key) or default)
+    except ValueError: return float(default)
+
+
+def download_budget():
+    """The download folder's limits, shared with processForm.php so repeated calls of either cannot fill the disk:
+    SNPTOOLS_DOWNLOAD_MAX_MB in all (default 2000) and SNPTOOLS_DOWNLOAD_MAX_FILES (default 2000), past which the
+    oldest go first, before their time; files younger than SNPTOOLS_DOWNLOAD_GRACE_S (default 300) are never taken
+    early (a page may still be fetching them), so a folder full of new files refuses new writes instead; and nothing
+    is written when the disk would keep less than SNPTOOLS_DOWNLOAD_MIN_FREE_MB free (default 2048). Files expire after
+    SNPTOOLS_VCF_TTL_HOURS (default 24)."""
+    return {'ttl_h': env_num('SNPTOOLS_VCF_TTL_HOURS', 24), 'max_bytes': env_num('SNPTOOLS_DOWNLOAD_MAX_MB', 2000) * 1e6,
+            'max_files': int(env_num('SNPTOOLS_DOWNLOAD_MAX_FILES', 2000)), 'grace_s': env_num('SNPTOOLS_DOWNLOAD_GRACE_S', 300),
+            'min_free': env_num('SNPTOOLS_DOWNLOAD_MIN_FREE_MB', 2048) * 1e6}
+
+
+def make_room(d, need_bytes, need_files, lim):
+    """Remove expired downloads, then the oldest past the grace period (a file set at a time) until need_bytes and
+    need_files fit. -> None when there is room, else the reason there is not."""
+    if need_bytes > lim['max_bytes'] or need_files > lim['max_files']:
+        return f'the matrix ({need_bytes / 1e6:.0f} MB) is larger than the download budget of this server'
+    now, sets = time.time(), {}
+    for f in os.listdir(d):
+        m = DOWNLOAD_RE.match(f)
+        if not m: continue
+        p = os.path.join(d, f)
+        try: st = os.stat(p)
+        except OSError: continue
+        e = sets.setdefault(m.group(1), {'paths': [], 'bytes': 0, 'mtime': 0})
+        e['paths'].append(p); e['bytes'] += st.st_size; e['mtime'] = max(e['mtime'], st.st_mtime)
+    def drop(e):
+        for p in e['paths']:
+            try: os.remove(p)
+            except OSError: pass
+    live = []
+    for e in sets.values():
+        if lim['ttl_h'] > 0 and e['mtime'] < now - lim['ttl_h'] * 3600: drop(e)
+        else: live.append(e)
+    live.sort(key=lambda e: e['mtime'])
+    total, count = sum(e['bytes'] for e in live), sum(len(e['paths']) for e in live)
+    while live and live[0]['mtime'] < now - lim['grace_s'] and (total + need_bytes > lim['max_bytes'] or count + need_files > lim['max_files']):
+        e = live.pop(0); drop(e); total -= e['bytes']; count -= len(e['paths'])
+    if total + need_bytes > lim['max_bytes'] or count + need_files > lim['max_files']:
+        return 'the server is writing many downloads right now'
+    import shutil
+    if shutil.disk_usage(d).free - need_bytes < lim['min_free']:
+        return 'the server is short of disk space'
+    return None
+
+
 def write_matrix_files(D, ids, site, stem):
     """The distance matrix as downloads beside the VCFs: CSV (header row of ids) and relaxed PHYLIP (full ids, not cut
-    to 10 characters, so ZmG_C_Ames28398 and its neighbours stay distinct). -> {format: url}; removes its own files
-    older than SNPTOOLS_VCF_TTL_HOURS (default 24, as processForm.php)."""
+    to 10 characters, so ZmG_C_Ames28398 and its neighbours stay distinct). -> {format: url}, or {'unavailable': why}
+    when the folder is not writable or the budget (download_budget) leaves no room; the tree is answered either way.
+    Each file is written under .tmp and renamed, so a half-written matrix is never served."""
     d = os.path.join(ROOT, DOWNLOAD_DIR)
     if not os.path.isdir(d) or not os.access(d, os.W_OK):
         return {'unavailable': 'The download folder is not writable on this server.'}
-    try: ttl = float(os.environ.get('SNPTOOLS_VCF_TTL_HOURS') or 24)
-    except ValueError: ttl = 24.0
-    if ttl > 0:
-        cutoff = time.time() - ttl * 3600
-        for f in os.listdir(d):
-            if re.match(r'^snpq_[A-Za-z0-9_]+\.(csv|phy)$', f):
-                p = os.path.join(d, f)
-                try:
-                    if os.path.getmtime(p) < cutoff: os.remove(p)
-                except OSError: pass
+    lim = download_budget()
+    n = len(ids)
+    need = 2 * (n * (n * 9 + 2) + n * 20 + 40)          # both files: n x n values of "0.123456" plus a separator, and the ids
+    why = make_room(d, need, 2, lim)
+    if why:
+        return {'unavailable': f'The distance matrix file was not written: {why}. Name at most '
+                               f'{CAPS["inline_matrix_lines"]} lines to get it inline, or try again later.'}
     base = f'snpq_{stem}_{int(time.time())}_{os.urandom(6).hex()}'
     fmt = lambda v: f'{v:.6f}'
-    with open(os.path.join(d, base + '.csv'), 'w', newline='') as fh:
-        fh.write('line,' + ','.join(ids) + '\n')
-        for i, row in zip(ids, D): fh.write(i + ',' + ','.join(fmt(v) for v in row) + '\n')
-    with open(os.path.join(d, base + '.phy'), 'w', newline='') as fh:
-        fh.write(f' {len(ids)}\n')
-        for i, row in zip(ids, D): fh.write(i + '  ' + ' '.join(fmt(v) for v in row) + '\n')
+    def write(ext, head, sep, lead):
+        tmp = os.path.join(d, base + ext + '.tmp')
+        try:
+            with open(tmp, 'w', newline='') as fh:
+                fh.write(head)
+                for i, row in zip(ids, D): fh.write(i + lead + sep.join(fmt(v) for v in row) + '\n')
+            os.replace(tmp, os.path.join(d, base + ext))
+        except OSError:
+            try: os.remove(tmp)
+            except OSError: pass
+            raise
+    try:
+        write('.csv', 'line,' + ','.join(ids) + '\n', ',', ',')
+        write('.phy', f' {n}\n', ' ', '  ')
+    except OSError:
+        for ext in ('.csv', '.phy'):
+            try: os.remove(os.path.join(d, base + ext))
+            except OSError: pass
+        return {'unavailable': 'The distance matrix file could not be written on this server.'}
     url = (site or '') + DOWNLOAD_DIR + '/' + base
-    return {'csv': url + '.csv', 'phylip': url + '.phy', 'expires_hours': ttl if ttl > 0 else None,
-            'note': 'PHYLIP is the relaxed form (full line ids, space-separated), which PHYLIP-reading tools such as FastME, '
-                    'ape and phangorn accept; distances to 6 decimals.'}
+    return {'csv': url + '.csv', 'phylip': url + '.phy', 'expires_hours': lim['ttl_h'] if lim['ttl_h'] > 0 else None,
+            'note': 'Download soon: the files last up to expires_hours, and may go sooner when the server needs the room. '
+                    'PHYLIP is the relaxed form (full line ids, space-separated), which PHYLIP-reading tools such as '
+                    'FastME, ape and phangorn accept; distances to 6 decimals.'}
 
 
 def t_tree(args, site):

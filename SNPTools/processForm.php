@@ -40,11 +40,21 @@ $VERSION_PATH = './hdf5/grin2026/';
 // 3) Where VCFs are written (must be web-served AND writable). Matches CFG.vcfDir in data.js.
 $VCF_DIR = './vcf/';
 
-// 4) How long a built VCF stays downloadable. Every query (and every SNPGeo / SNPFunction /
-//    SNPFold gene view) writes one; older ones are removed, at most once every 10 minutes.
-//    SNPTOOLS_VCF_TTL_HOURS overrides the default of 24 hours; 0 turns the clean-up off.
-$VCF_TTL_HOURS = getenv('SNPTOOLS_VCF_TTL_HOURS');
-$VCF_TTL_HOURS = ($VCF_TTL_HOURS === false || trim($VCF_TTL_HOURS) === '') ? 24.0 : (float) $VCF_TTL_HOURS;
+// 4) How long a built VCF stays downloadable, and how much the folder may hold. Every query (and
+//    every SNPGeo / SNPFunction / SNPFold gene view) writes one, and the MCP server (tools/snpq.py)
+//    writes tree matrices beside them; both keep to one budget, so repeated requests cannot fill
+//    the disk (download_make_room below; snpq.py make_room is its twin):
+//      SNPTOOLS_VCF_TTL_HOURS        24    files expire after this; 0 turns expiry off
+//      SNPTOOLS_DOWNLOAD_MAX_MB      2000  the folder's downloads in all; past it the oldest go early
+//      SNPTOOLS_DOWNLOAD_MAX_FILES   2000  the same, by number of files
+//      SNPTOOLS_DOWNLOAD_GRACE_S     300   a file this new is never removed early (a page may still be
+//                                          fetching it); a folder full of new files refuses new queries
+//      SNPTOOLS_DOWNLOAD_MIN_FREE_MB 2048  no query runs when the disk has less free than this
+function env_num($k, $d) { $v = getenv($k); return ($v === false || trim($v) === '' || !is_numeric($v)) ? (float) $d : (float) $v; }
+$DOWNLOAD_LIMITS = array(
+    'ttl_h' => env_num('SNPTOOLS_VCF_TTL_HOURS', 24), 'max_bytes' => env_num('SNPTOOLS_DOWNLOAD_MAX_MB', 2000) * 1e6,
+    'max_files' => (int) env_num('SNPTOOLS_DOWNLOAD_MAX_FILES', 2000), 'grace_s' => env_num('SNPTOOLS_DOWNLOAD_GRACE_S', 300),
+    'min_free' => env_num('SNPTOOLS_DOWNLOAD_MIN_FREE_MB', 2048) * 1e6);
 
 // 5) The largest request h5_to_vcf.py builds (variants x accessions) is SNPTOOLS_MAX_CELLS,
 //    read by the script itself (default 2e9). A list longer than this many ids is refused here.
@@ -130,7 +140,14 @@ if (!is_writable($VCF_DIR)) {
         'message' => 'The server cannot write the VCF (its output folder is not writable).'), array('vcfDir' => $VCF_DIR));
     exit;
 }
-prune_old_vcfs($VCF_DIR, $VCF_TTL_HOURS);
+// room for this query's VCF and its accession list; refused (not queued) when the folder or the disk is full
+$room = download_make_room($VCF_DIR, 2, $DOWNLOAD_LIMITS);
+if ($room !== null) {
+    error_log('processForm.php: download folder full: ' . $room);
+    reply(array('status' => 'error', 'busy' => true,
+        'message' => 'The server cannot take another query right now (' . $room . '). Please try again in a few minutes.'));
+    exit;
+}
 
 /* Output is gzip-compressed (.vcf.gz) — genotype text compresses ~15-20x.
  * h5_to_vcf.py writes gzip transparently when the path ends in .gz, and
@@ -181,6 +198,7 @@ $output = shell_exec($command);
 
 // The script writes the VCF as a side effect; success = the file now exists.
 if (is_file($vcf_path)) {
+    download_make_room($VCF_DIR, 0, $DOWNLOAD_LIMITS, $base);   // back under the budget, never taking this VCF
     $variants = null;
     if ($output !== null && preg_match('/^variants:\s*(\d+)/m', $output, $mm)) {
         $variants = (int) $mm[1];
@@ -214,21 +232,41 @@ if (is_file($vcf_path)) {
     ), array('command' => $command, 'output' => $detail));
 }
 
-/* Remove VCFs (and stray accession lists) older than $ttlHours from the output folder. Runs
- * at most once every 10 minutes, marked by the folder's .last_prune file. Only names this
- * endpoint writes are touched. */
-function prune_old_vcfs($dir, $ttlHours) {
-    if ($ttlHours <= 0) return;
+/* Keep the download folder within $lim (see CONFIG 4): remove expired downloads, then the oldest past the
+ * grace period, a file set (VCF + accession list, or a tree's CSV + PHYLIP) at a time, until $needFiles more
+ * fit. Only names this endpoint and tools/snpq.py write are touched; $keep (a basename) is never removed.
+ * Returns null when there is room, else the reason there is not. */
+function download_make_room($dir, $needFiles, $lim, $keep = null) {
     $dir = rtrim($dir, '/');
-    $mark = $dir . '/.last_prune';
-    if (is_file($mark) && filemtime($mark) > time() - 600) return;
-    @touch($mark);
-    $cutoff = time() - (int) round($ttlHours * 3600);
+    $now = time();
+    $keepStem = $keep === null ? null : explode('.', $keep, 2)[0];
+    $sets = array();
     foreach ((array) @scandir($dir) as $f) {
-        if (!preg_match('/^snpv_[A-Za-z0-9_]+\.vcf(\.gz)?(\.acc\.json)?$/', $f)) continue;
+        if (!preg_match('/^((?:snpq|snpv)_[A-Za-z0-9_]+)\.(?:csv|phy|vcf|vcf\.gz|vcf\.acc\.json|vcf\.gz\.acc\.json)(?:\.tmp)?$/', $f, $m)) continue;
         $p = $dir . '/' . $f;
-        $m = @filemtime($p);
-        if ($m !== false && $m < $cutoff) @unlink($p);
+        $st = @stat($p);
+        if ($st === false) continue;
+        if (!isset($sets[$m[1]])) $sets[$m[1]] = array('paths' => array(), 'bytes' => 0, 'mtime' => 0);
+        $sets[$m[1]]['paths'][] = $p; $sets[$m[1]]['bytes'] += $st['size']; $sets[$m[1]]['mtime'] = max($sets[$m[1]]['mtime'], $st['mtime']);
     }
+    $live = array();
+    foreach ($sets as $stem => $e) {
+        if ($stem !== $keepStem && $lim['ttl_h'] > 0 && $e['mtime'] < $now - $lim['ttl_h'] * 3600) { foreach ($e['paths'] as $p) @unlink($p); }
+        else { $e['stem'] = $stem; $live[] = $e; }
+    }
+    usort($live, function ($a, $b) { return $a['mtime'] <=> $b['mtime']; });
+    $total = 0; $count = 0;
+    foreach ($live as $e) { $total += $e['bytes']; $count += count($e['paths']); }
+    foreach ($live as $e) {
+        if ($total <= $lim['max_bytes'] && $count + $needFiles <= $lim['max_files']) break;
+        if ($e['mtime'] >= $now - $lim['grace_s']) break;                 // the rest are newer still
+        if ($e['stem'] === $keepStem) continue;
+        foreach ($e['paths'] as $p) @unlink($p);
+        $total -= $e['bytes']; $count -= count($e['paths']);
+    }
+    if ($total > $lim['max_bytes'] || $count + $needFiles > $lim['max_files']) return 'its download folder is full';
+    $free = @disk_free_space($dir);
+    if ($free !== false && $free < $lim['min_free']) return 'it is short of disk space';
+    return null;
 }
 ?>

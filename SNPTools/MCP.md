@@ -73,7 +73,11 @@ Environment (set where processForm.php's `PYTHON_PATH` is set):
 | `SNPMAIZE_SITE` | the request's scheme, host and folder | public URL used in permalinks (set it behind a proxy) |
 | `SNPMAIZE_MCP_MAX_CONCURRENT` | 4 | tool calls running at once; more answer `busy` with `retry_after_s` |
 | `SNPMAIZE_MCP_TIMEOUT` | 60 | seconds per call; the library stops itself and answers `timeout` |
-| `SNPTOOLS_VCF_TTL_HOURS` | 24 | hours a tree's distance matrix (`vcf/snpq_*.csv`/`.phy`) is kept, as for processForm.php's VCFs |
+| `SNPTOOLS_VCF_TTL_HOURS` | 24 | hours a download is kept: a tree's distance matrix (`vcf/snpq_*.csv`/`.phy`) or a page's VCF (`vcf/snpv_*`) |
+| `SNPTOOLS_DOWNLOAD_MAX_MB` | 2000 | the download folder in all, tree matrices and processForm.php's VCFs together; past it the oldest go early, and a matrix bigger than it is not written |
+| `SNPTOOLS_DOWNLOAD_MAX_FILES` | 2000 | the same, by number of files |
+| `SNPTOOLS_DOWNLOAD_GRACE_S` | 300 | a download this new is never removed early (a page may still be fetching it); when the folder is full of new files, new matrices and queries are refused instead |
+| `SNPTOOLS_DOWNLOAD_MIN_FREE_MB` | 2048 | nothing is written when the disk would keep less free; a tree is still answered |
 | `SNPTOOLS_DEBUG` | unset | `1` adds the library's stderr to internal-error results |
 
 Every call is one line in the PHP error log (`snpmaize-mcp {"event":"tools/call","tool":...,"ms":...}`),

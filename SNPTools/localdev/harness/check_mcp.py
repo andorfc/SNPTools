@@ -356,5 +356,17 @@ try:
 finally:
     T.stop()
 
+# ---------------- download budget (a server of its own with a 10 MB budget: a 933-line matrix does not fit) ----------------
+if has_store('chr10'):
+    B = Server({'SNPTOOLS_DOWNLOAD_MAX_MB': '10'})
+    try:
+        before = set(os.listdir(os.path.join(root, 'vcf')))
+        st, res, sc = B.call('snpmaize_tree', {'region': 'chr10:3000001-3100000'})
+        check(sc.get('ok') and sc['newick'].count('ZmG_') == 933 and 'budget' in (sc.get('matrix_files') or {}).get('unavailable', '')
+              and set(os.listdir(os.path.join(root, 'vcf'))) == before,
+              'tree past the download budget: the tree is answered, the matrix file is refused and nothing is written')
+    finally:
+        B.stop()
+
 print(f'{"FAIL" if bad else "ok"}: check_mcp {bad} failures, {skipped} skipped')
 sys.exit(1 if bad else 0)
