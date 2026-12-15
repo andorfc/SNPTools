@@ -122,12 +122,12 @@ try:
     tools = r['result']['tools']
     names = [t['name'] for t in tools]
     expect = ['snpmaize_datasets', 'snpmaize_lines', 'snpmaize_line', 'snpmaize_variants', 'snpmaize_gene', 'snpmaize_carriers',
-              'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_genotypes', 'snpmaize_structure', 'snpmaize_gwas']
-    check(names == expect, f'tools/list: {len(tools)} tools, the thirteen in order')
+              'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_genotypes', 'snpmaize_structure', 'snpmaize_geo', 'snpmaize_gwas']
+    check(names == expect, f'tools/list: {len(tools)} tools, the fourteen in order')
     check(all(t['inputSchema'].get('type') == 'object' and t['description'] and t['title'] and t['annotations'].get('readOnlyHint') is True
               and t['annotations'].get('destructiveHint') is False for t in tools), 'every tool: object schema, title, description, read-only annotations')
     listed = subprocess.run([PY, '-I', os.path.join(root, 'tools', 'snpq.py'), '--list'], capture_output=True, text=True).stdout.split()
-    check(listed == expect, 'tools/snpq.py --list names the same thirteen tools')
+    check(listed == expect, 'tools/snpq.py --list names the same fourteen tools')
     st, h, body = S.http('POST', json.dumps([{'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
                                              {'jsonrpc': '2.0', 'method': 'notifications/x'}]))
     b = json.loads(body)
@@ -356,6 +356,16 @@ try:
         check(res.get('isError') and sc['error']['code'] == 'too_large' and 'genotypes' in sc['error']['message'], 'genotypes over the cap (all lines, whole chromosome): too_large')
         st, res, sc = S.call('snpmaize_genotypes', {'region': 'chr10:3000001-3100000', 'vcf': False})
         check(res.get('isError') and sc['error']['code'] == 'too_large' and 'inline' in sc['error']['message'], 'genotypes inline only, past 20,000: too_large')
+        st, res, sc = S.call('snpmaize_geo', {'site': 'chr10:219652', 'limit': 5})
+        us = next((x for x in sc.get('countries', []) if x['iso3'] == 'USA'), {})
+        check(sc.get('ok') and sc['lines_mapped'] + sc['lines_unmapped'] == 933 and sum(x['total'] for x in sc['countries']) == sc['lines_mapped']
+              and us.get('states') and sum(x['total'] for x in us['states']) == us['total'] and sum(x['carriers'] for x in us['states']) == us['carriers']
+              and len(us['carrier_lines']) == 5 and us['carrier_lines_truncated'] and us['carriers_among_called'] == round(us['carriers'] / us['called'], 6),
+              f"geo at one site: {sc.get('lines_mapped')} lines placed, USA {us.get('carriers')}/{us.get('called')} carriers over {len(us.get('states', []))} states, the states summing to the country")
+        st, res, sc = S.call('snpmaize_geo', {'gene': 'Zm00001eb404760', 'states': False, 'limit': 3})
+        check(sc.get('ok') and sc['returned'] == 3 and sc['truncated'] and sc['sites_in_window'] > 3 and all('states' not in x for s_ in sc['sites'] for x in s_['countries'])
+              and sc['links']['snpgeo'].endswith('#snpgeo/Zm00001eb404760'),
+              f"geo over a gene, countries only: {sc.get('returned')} of {sc.get('sites_in_window')} sites")
         st, res, sc = S.call('snpmaize_tree', {'region': 'chr10:1-10000001', 'lines': four})
         check(res.get('isError') and sc['error']['code'] == 'too_large' and '10,000,000' in sc['error']['message'], 'tree over more than 10 Mb: too_large')
     if os.path.isfile(os.path.join(root, 'distance', 'zmgrin2026', 'ids.txt')):

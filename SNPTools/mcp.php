@@ -425,6 +425,16 @@ final class SnpMcp {
           'tracks' => self::bool('Add the per-residue pLDDT, secondary structure, disorder, ANCHOR2 and sequence (default false).'),
           'limit' => $limit)),
         'required' => array('gene'), 'annotations' => self::ro()),
+      array('name' => 'snpmaize_geo', 'title' => 'Where each allele is found (SNPGeo)',
+        'description' => 'SNPGeo\'s statistics, the numbers behind its maps: for one site (or curated id), or every site of a gene or region, the lines of each country of origin and, within it, each GRIN state (U.S. states, Canadian provinces, Mexican states and others), with the lines known from the place (total), those genotyped (called), carriers and heterozygotes, and the three map measures: carriers / total, carriers / called (the default map) and the alternative-allele frequency over called alleles. One site also lists the carrier lines of each country and state. Every line of the dataset is counted, as SNPGeo\'s gene search; nothing is hidden by site QC.',
+        'inputSchema' => array('type' => 'object', 'properties' => array(
+          'site' => self::str('chr:pos or chr:pos:ref:alt on B73 v5, e.g. chr4:46648374:C:G.'),
+          'curated' => self::str('SNPCurate registry id, e.g. SC0001.'), 'ref' => self::str('Reference allele, to pick among records at one position.'),
+          'alt' => self::str('Alternative allele, to pick among records at one position.'),
+          'gene' => $gene, 'region' => $region, 'flank' => $flank, 'dataset' => $ds,
+          'states' => self::bool('Include the per-state breakdown (default true).'),
+          'limit' => self::int('One site: carrier lines listed per country and state (default 50, at most 200). A gene or region: sites returned (default 100, at most 500).', 0, 500))),
+        'oneOfArgs' => array('site', 'curated', 'gene', 'region'), 'annotations' => self::ro()),
       array('name' => 'snpmaize_gwas', 'title' => 'GWAS hits',
         'description' => 'GWAS results carried by GWAS Explorer: published studies (Tibbs-Cortes et al. 2024 NAM flowering, yield-component and morphology traits, on phenotypes originally measured by Hung et al. 2012a/b; each lists its phenotype_source) and GRIN traits (source "GRIN traits": Maize SNPToolBox\'s own GWAS of binary GRIN descriptors, kernel color and cob color, on this release\'s MAP and WiDiv lines; no publication yet). With no arguments: the study list. With a gene (±10 kb by default) or region, and optionally a study or trait: the hits there, significant by each study\'s published threshold (GRIN traits: SimpleM, alpha 0.05) unless threshold or significant_only say otherwise. With a study alone: its top hits genome-wide. Hits carry p for the published studies and p_spa (saddlepoint-corrected) with q (FDR) and n for the GRIN traits. Positions are B73 v5; the NAM GWAS was run on RILs, not on the lines here.',
         'inputSchema' => array('type' => 'object', 'properties' => array(

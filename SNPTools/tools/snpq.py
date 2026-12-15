@@ -430,7 +430,7 @@ def t_datasets(args, site):
                  'grin_descriptors': sorted({g['grinDescriptor'] for g in gwas_manifest() if g.get('grinDescriptor')}),
                  'thresholds': list(GWAS_THRESHOLDS)},
         'tools': ['snpmaize_datasets', 'snpmaize_lines', 'snpmaize_line', 'snpmaize_variants', 'snpmaize_gene', 'snpmaize_carriers',
-                  'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_genotypes', 'snpmaize_structure', 'snpmaize_gwas'],
+                  'snpmaize_curated', 'snpmaize_alleles', 'snpmaize_similarity', 'snpmaize_tree', 'snpmaize_genotypes', 'snpmaize_structure', 'snpmaize_geo', 'snpmaize_gwas'],
         'caps': CAPS,
         'notes': ['Genotypes: 0/0 ref, 1/0 het, 1/1 alt; the Imputed set has no missing calls, the High Quality set may.',
                   'Line names resolve by id (ZmG_B73), line name (B73), GRIN accession (PI 550473) or genotype id (ZmG:B73).',
@@ -1202,6 +1202,127 @@ def t_tree(args, site):
     return out
 
 
+# ---------------------------------------------------------------- geography (mirrors js/snpgeo.js)
+def geo_regions():
+    """js/snpgeo.regions.js: SNPGEO_REGIONS (per-line iso3, country, GRIN state, admin1Code) and SNPGEO_COUNTRY_ISO."""
+    def load():
+        text = open(os.path.join(ROOT, 'js', 'snpgeo.regions.js'), encoding='utf-8').read()
+        reg = json.loads(re.search(r'window\.SNPGEO_REGIONS\s*=\s*(\{.*?\});', text, re.S).group(1))
+        iso = json.loads(re.search(r'window\.SNPGEO_COUNTRY_ISO\s*=\s*(\{.*?\});', text, re.S).group(1))
+        return reg, iso
+    return cached('geo_regions', load)
+
+
+def geo_key(geo, iso_by_name):
+    """snpgeo.js geoKey: the record's ISO code, else its country's code, else its name."""
+    if geo.get('iso3'): return geo['iso3']
+    if geo.get('country') and geo['country'] in iso_by_name: return iso_by_name[geo['country']]
+    return 'name:' + (geo.get('country') or 'Unknown')
+
+
+def geo_stats(gt, ds_ids, carriers_limit=0):
+    """snpgeo.js aggregateGeoData for one site, every line of the dataset queried (as SNPGeo's gene search).
+    gt: {line id: code 0/1/2/3}. Denominators kept apart as on the page: total = the dataset's lines known from the
+    place; called = those genotyped; alleles = 2 per called line (a het is one alternative allele)."""
+    REG, ISO = geo_regions()
+    res = OrderedDict()
+    def node(geo):
+        k = geo_key(geo, ISO)
+        if k not in res:
+            res[k] = {'country': geo.get('country') or 'Unknown', 'iso3': None if k.startswith('name:') else k, 'total': 0, 'called': 0,
+                      'carriers': 0, 'het': 0, 'ref': 0, 'missing': 0, 'alt_alleles': 0, 'called_alleles': 0, 'ids': [], 'states': OrderedDict()}
+        return res[k]
+    def st_node(c, geo):
+        name = geo.get('state') or geo.get('county') or 'Unknown'
+        if name not in c['states']:
+            c['states'][name] = {'state': name, 'admin1_code': geo.get('admin1Code') or None, 'total': 0, 'called': 0, 'carriers': 0,
+                                 'het': 0, 'ref': 0, 'alt_alleles': 0, 'called_alleles': 0, 'ids': []}
+        return c['states'][name]
+    for sid, geo in REG.items():                         # step 1: every line of the dataset known from each place
+        if sid not in ds_ids: continue
+        c = node(geo); c['total'] += 1; st_node(c, geo)['total'] += 1
+    unmapped = 0
+    for sid, g in gt.items():                             # step 2: every queried line's call
+        geo = REG.get(sid)
+        if not geo or sid not in ds_ids: unmapped += 1; continue
+        c = res.get(geo_key(geo, ISO))
+        if not c: continue
+        s_ = st_node(c, geo)
+        if g >= 3 or g < 0: c['missing'] += 1; continue
+        alt = 2 if g == 2 else (1 if g == 1 else 0)
+        for x in (c, s_): x['called'] += 1; x['alt_alleles'] += alt; x['called_alleles'] += 2
+        if alt:
+            for x in (c, s_):
+                x['carriers'] += 1; x['ids'].append(sid)
+                if g == 1: x['het'] += 1
+        else:
+            c['ref'] += 1; s_['ref'] += 1
+    def finish(x):
+        x['carrier_fraction'] = round(x['carriers'] / x['total'], 6) if x['total'] else 0
+        x['carriers_among_called'] = round(x['carriers'] / x['called'], 6) if x['called'] else None
+        x['alt_allele_freq'] = round(x['alt_alleles'] / x['called_alleles'], 6) if x['called_alleles'] else None
+        ids = x.pop('ids')
+        if carriers_limit: x['carrier_lines'] = ids[:carriers_limit]; x['carrier_lines_truncated'] = len(ids) > carriers_limit
+        return x
+    out = []
+    for c in res.values():
+        c['states'] = [finish(v) for v in c['states'].values()]
+        c['states'].sort(key=lambda v: (-v['carriers'], -v['total'], v['state']))
+        out.append(finish(c))
+    out.sort(key=lambda c: (-c['carriers'], -c['total'], c['country']))
+    return out, unmapped
+
+
+def t_geo(args, site):
+    ds = arg_dataset(args)
+    cat = catalog()
+    ds_ids = set(cat)                                     # Data.accessionsFor: the release's lines
+    with_states = str(args.get('states', 'true')).lower() not in ('0', 'false', 'no')
+    defs = {'total': "the dataset's lines known from the place (genotyped or not)", 'called': 'those with a call at the site',
+            'carrier_fraction': 'carriers / total: the map\'s "Variant frequency" mode',
+            'carriers_among_called': 'carriers / called: the map\'s default "Reference ↔ Alternative" mode',
+            'alt_allele_freq': 'alternative alleles / called alleles (a het is one): the map\'s "Alternative allele frequency" mode',
+            'states': 'GRIN state of origin (U.S. states, Canadian provinces, Mexican states and others), with the same counts'}
+    REG, _ = geo_regions()
+    if args.get('site') or args.get('curated'):
+        limit = arg_int(args, 'limit', 50, 0, CAPS['max_names'])
+        st, i, reg = locate_site(args, ds)
+        gt = {sid: int(st.f[sid][i]) for sid in st.samples}
+        het, hom, mis = (sum(g == v for g in gt.values()) for v in (1, 2, 3))
+        row = site_row(st, i, parse_info(st.f['INFO'][i]), het, hom, mis, reg.get('gene') if reg else None)
+        countries, unmapped = geo_stats(gt, ds_ids, limit)
+        if not with_states:
+            for c in countries: c.pop('states')
+        out = {'dataset': ds, 'site': row, 'curated': {'id': reg['id'], 'mark': reg.get('mark')} if reg else None,
+               'lines_mapped': sum(1 for s_ in gt if s_ in REG and s_ in ds_ids), 'lines_unmapped': unmapped,
+               'countries': countries, 'definitions': defs,
+               'links': links_for(site, snpgeo=route('snpgeo', row['gene']) if row['gene'] else None)}
+        return out
+    r = region_or_gene(args)
+    limit = arg_int(args, 'limit', CAPS['default_rows'], 1, CAPS['max_rows'])
+    st = Store(r['chrom'], ds)
+    a, b = st.span(r['start'], r['end'])
+    if b <= a: raise QueryError(f'No sites in {r["label"]} ({ds}).', 'not_found')
+    het, hom, mis = st.qc_arrays(a, b)
+    infos = st.f['INFO'][a:b]
+    n = min(b - a, limit)
+    G = {sid: st.f[sid][a:a + n] for sid in st.samples}
+    sites = []
+    for j in range(n):
+        row = site_row(st, a + j, parse_info(infos[j]), het[j], hom[j], mis[j], r.get('gene'))
+        countries, _ = geo_stats({sid: int(G[sid][j]) for sid in st.samples}, ds_ids)
+        if not with_states:
+            for c in countries: c.pop('states')
+        e = registry_site(r['chrom'], row['pos'], row['ref'], row['alt'])
+        sites.append({'site': {k: row[k] for k in ('chr', 'pos', 'ref', 'alt', 'gene', 'consequence', 'sub', 'composite', 'tier', 'site_qc', 'n_het', 'n_hom')},
+                      'curated': {'id': e['id'], 'mark': e.get('mark')} if e else None, 'countries': countries})
+    return {'dataset': ds, 'region': {k: r[k] for k in ('chrom', 'start', 'end', 'label', 'gene', 'flank') if k in r},
+            'sites_in_window': b - a, 'returned': n, 'truncated': b - a > n, 'sites': sites, 'definitions': defs,
+            'note': 'Every site of the window, as SNPGeo shows them (it hides nothing; each site carries its site QC class). '
+                    'Ask for one site for its carrier lines by country and state.',
+            'links': links_for(site, snpgeo=route('snpgeo', r['gene']) if r.get('gene') else None, snpversity=region_route(r, ds))}
+
+
 # ---------------------------------------------------------------- protein structure (mirrors js/snpfold.js)
 STRUCT_SOURCES = (('alphafold', 'AlphaFold2'), ('boltz', 'Boltz2'), ('esmfold', 'ESMFold'))   # 'best' tries them in this order
 SS_LABEL = {'H': 'α-helix', 'E': 'β-strand', 'C': 'loop / coil'}
@@ -1653,7 +1774,7 @@ def t_gwas(args, site):
 
 TOOLS = {'snpmaize_datasets': t_datasets, 'snpmaize_lines': t_lines, 'snpmaize_line': t_line, 'snpmaize_variants': t_variants,
          'snpmaize_gene': t_gene, 'snpmaize_carriers': t_carriers, 'snpmaize_curated': t_curated, 'snpmaize_alleles': t_alleles,
-         'snpmaize_similarity': t_similarity, 'snpmaize_tree': t_tree, 'snpmaize_genotypes': t_genotypes, 'snpmaize_structure': t_structure, 'snpmaize_gwas': t_gwas}
+         'snpmaize_similarity': t_similarity, 'snpmaize_tree': t_tree, 'snpmaize_genotypes': t_genotypes, 'snpmaize_structure': t_structure, 'snpmaize_geo': t_geo, 'snpmaize_gwas': t_gwas}
 
 
 def run(tool, args, site=''):
