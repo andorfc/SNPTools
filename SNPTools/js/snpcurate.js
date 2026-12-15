@@ -49,7 +49,6 @@
      record, unchanged, or not at all. '' when the site is in the chosen set. */
   function notInSet(e){ return e.site ? Data.notInSetReason(ds(), e.site.nHet, e.site.nHom, e.site.maxr2) : ''; }
   function fmt(v){ return v==null ? '—' : (Math.abs(v)>=100 ? Math.round(v).toLocaleString() : (+v).toFixed(2)); }
-  function sc1(v){ return v==null ? '—' : (v>0?'+':'') + (+v).toFixed(1); }
   function pct(a,b){ return b ? ` (${Math.round(100*a/b)}%)` : ''; }
   function where(e){
     const c=(e.chr||'').replace('chr','chr');
@@ -287,7 +286,7 @@
         <div class="cur-k" style="margin-top:12px">References</div><ul class="cur-refs">${refs}</ul></div>`;
     }
     const gene = s.gene!==e.gene ? ` in <span class="c-mono" style="text-transform:none">${esc(s.gene)}</span>` : '';
-    const scores = SCORE_LABEL.map(([k,l])=>`<div class="cur-score"><span>${l}</span><b class="mono">${sc1(s.scores[k])}</b>${s.rank&&s.rank[k]?`<span class="muted">rank ${s.rank[k][0]} of ${s.rank[k][1]}</span>`:''}</div>`).join('');
+    const scores = SCORE_LABEL.map(([k,l])=>`<div class="cur-score"><span>${l}</span><b>${scoreChipHTML(s.scores[k], k)}</b>${s.rank&&s.rank[k]?`<span class="muted">rank ${s.rank[k][0]} of ${s.rank[k][1]}</span>`:''}</div>`).join('');
     const subs = s.subpop.filter(x=>x.hom).map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.hom.toLocaleString()} of ${x.total.toLocaleString()}${pct(x.hom,x.total)}</td></tr>`).join('');
     const ctys = s.country.map((x,i)=>`<tr${i>=12?' class="cur-more" hidden':''}><td>${esc(x.name)}</td><td class="num">${x.carriers.toLocaleString()} of ${x.total.toLocaleString()}${pct(x.carriers,x.total)}</td></tr>`).join('');
     return `<div class="card pad cur-record" id="curRec_${esc(e.id)}">${top}

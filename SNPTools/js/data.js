@@ -1444,6 +1444,17 @@ function scoreInk(rgb){
   var l = rgb.map(function(c){ c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
   return (0.2126*l[0] + 0.7152*l[1] + 0.0722*l[2]) > 0.179 ? '#111827' : '#ffffff';
 }
+/* A language-model score as the coloured chip SNPFold, SNPFunction and SNPImpact show (.imp-score in
+   main.css): the score on the shared scale, through scoreColorValue so the one-pass PlantCAD2 keeps its
+   own scale, with readable text, one decimal and a sign. key is the score's model key (pc1, pc2op,
+   evo2, esm1, ...). A missing score is a faint dash. For SNPGeo's table and SNPCurate's record. */
+function scoreChipHTML(v, key){
+  var n = (v == null || v === '' || v === '.' || v === 'NA' || v === 'N/A') ? NaN : Number(v);
+  if (!isFinite(n)) return '<span style="color:var(--faint)">—</span>';
+  var rgb = scoreFillRGB(scoreColorValue(key, n));
+  return '<span class="imp-score" style="background:rgb(' + rgb.join(',') + ');color:' + scoreInk(rgb) +
+    ' !important;text-shadow:none">' + (n > 0 ? '+' : '') + n.toFixed(1) + '</span>';
+}
 
 /* Global helpers: the SNPCurate mark of a curated allele (window.SNP_CURATE, js/snpcurate.data.js)
    as a small link that opens its record. Each mark has its own glyph, so color is not the only

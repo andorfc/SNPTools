@@ -38,6 +38,11 @@ const GEO = {
   colorMode: 'refalt',   // 'refalt' (default) | 'freq' | 'af' — see GEO_MODES
   mapView: null,         // 'world' | 'na' (US states / Canadian provinces / Mexican states); null = auto
   admin1Json: null,      // loaded data/geo/admin1_na.geo.json
+  /* Column sort of the three tables ({key, dir}: dir 1 = A→Z / smallest first).
+     variants: key null = the order the variants arrived in (genomic). */
+  sort: {variants: {key: null, dir: 1}, countries: {key: 'pct', dir: -1}, states: {key: 'count', dir: -1}},
+  order: null,           // display order of GEO.rows (row indices), for the variant sort
+  orderPos: null,        // row index -> place in GEO.order
 };
 
 /* ================= HELPERS ================= */
@@ -126,7 +131,7 @@ function renderGeo(page){
           <select id="geoMapView" class="geo-mode-sel" onchange="geoSetMapView(this.value)"
                   data-tt="World countries, or North America by state / province (USA, Canada, Mexico).">${geoViewOptionsHTML()}</select>
           <select id="geoColorMode" class="geo-mode-sel" onchange="geoSetColorMode(this.value)"
-                  data-tt="Choose what the country colours encode.">${geoModeOptionsHTML()}</select>
+                  data-tt="Choose what the map colours encode." data-tt-html="${escGeoAttr(geoModeHelpHTML())}">${geoModeOptionsHTML()}</select>
           <button class="geo-tool-btn" onclick="geoExportPNG()" data-tt="Download the map as a PNG image (2x resolution).">PNG</button>
           <button class="geo-tool-btn" onclick="geoExportSVG()" data-tt="Download the map as a vector SVG.">SVG</button>
         </div>
@@ -276,6 +281,8 @@ function geoLoad(){
   GEO.input = S.geoInput;
   GEO.page = null;                       // a new result starts on the selected variant's page
   GEO.rows = S.geoInput.rows || [];
+  GEO.sort.variants = {key: null, dir: 1};   // a new result starts in genomic order
+  GEO.order = GEO.orderPos = null;
   GEO.accs = S.geoInput.accs || [];
   GEO.dataset = S.geoInput.dataset;
   GEO.snpIndex = 0;
@@ -459,7 +466,61 @@ function geoResiduePair(row){
    selection leaves the one on screen. GEO.pageRows overrides the page size (tests). */
 const GEO_PAGE_ROWS = 250;
 function geoPageRows(){ return Math.max(1, GEO.pageRows || GEO_PAGE_ROWS); }
-function geoPageOf(idx){ return Math.floor(Math.max(0, idx) / geoPageRows()); }
+/* idx is a row index into GEO.rows; its page follows the sorted display order */
+function geoPageOf(idx){ return Math.floor(Math.max(0, geoOrderPos(idx)) / geoPageRows()); }
+
+/* ---- column sorting, as SNPCurate and SNPImpact: a click sorts by a column, a second click
+   on it reverses; numbers start largest first, text A→Z. Blanks ('—') always sort last. ---- */
+const GEO_TEXT_SORT = {variants: ['consequence', 'resvar'], countries: ['country'], states: ['state']};
+function geoSortBy(table, key){
+  const st = GEO.sort[table];
+  if (st.key === key) st.dir *= -1;
+  else { st.key = key; st.dir = GEO_TEXT_SORT[table].indexOf(key) >= 0 ? 1 : -1; }
+  if (table === 'variants'){ GEO.order = GEO.orderPos = null; GEO.page = 0; geoRenderTable(); }
+  else if (table === 'countries') geoRenderOverview();
+  else if (GEO.selectedCountry) geoShowDetail(GEO.selectedCountry);
+}
+function geoBlank(v){ return v == null || v === '' || (typeof v === 'number' && isNaN(v)); }
+/* compare two sort values in direction dir, blanks last whichever way */
+function geoCmp(a, b, dir){
+  const ba = geoBlank(a), bb = geoBlank(b);
+  if (ba || bb) return ba === bb ? 0 : (ba ? 1 : -1);
+  const c = (typeof a === 'number' && typeof b === 'number') ? a - b
+          : String(a).localeCompare(String(b), undefined, {numeric: true, sensitivity: 'base'});
+  return dir * c;
+}
+/* a sortable header cell; attrs carries its class and data-tt */
+function geoSortTh(table, key, label, attrs){
+  const st = GEO.sort[table], on = st.key === key;
+  const arrow = on ? (st.dir > 0 ? ' ▲' : ' ▼') : ' ⇅';
+  const aria = on ? (st.dir > 0 ? 'ascending' : 'descending') : 'none';
+  return `<th ${attrs || ''} data-sort="${key}" aria-sort="${aria}" onclick="geoSortBy('${table}','${key}')">${label}<span class="arr">${arrow}</span></th>`;
+}
+function geoNum(v){ if (geoBlank(v)) return null; const x = Number(v); return isNaN(x) ? null : x; }
+/* sort value of a variant row for a column key: a score model's key, or one of the fixed columns */
+function geoVariantSortVal(row, key){
+  if (key === 'variant') return geoNum(row.pos);
+  if (key === 'consequence') return row.consequence || row.consClass || row.effect || null;
+  if (key === 'residue') return geoNum(geoResiduePair(row).resi);
+  if (key === 'resvar') return geoResiduePair(row).label || null;
+  return geoNum(row[key]);
+}
+/* GEO.order: the row indices of GEO.rows in display order, built once per sort */
+function geoOrder(){
+  const n = (GEO.rows || []).length;
+  if (GEO.order && GEO.order.length === n) return GEO.order;
+  const st = GEO.sort.variants, order = new Array(n);
+  for (let i = 0; i < n; i++) order[i] = i;
+  if (st.key){
+    const v = GEO.rows.map(r => geoVariantSortVal(r, st.key));
+    order.sort((a, b) => geoCmp(v[a], v[b], st.dir) || a - b);
+  }
+  const pos = new Int32Array(n);
+  order.forEach((idx, p) => { pos[idx] = p; });
+  GEO.order = order; GEO.orderPos = pos;
+  return order;
+}
+function geoOrderPos(idx){ geoOrder(); return (GEO.orderPos && idx < GEO.orderPos.length) ? GEO.orderPos[idx] : idx; }
 function geoPagerHTML(page, nPages, n){
   if (nPages <= 1) return '';
   const lo = page * geoPageRows() + 1, hi = Math.min(n, (page + 1) * geoPageRows());
@@ -496,30 +557,29 @@ function geoRenderTable(){
   if (GEO.page == null || GEO.page >= nPages) GEO.page = geoPageOf(GEO.snpIndex || 0);
   const page = GEO.page, lo = page * per, hi = Math.min(n, lo + per);
   
-  // Score columns share SNPFold's colour ramp and pill form via window.ScorePill
-  // (defined in snpfold.js), so the SNPFold and SNPGeo tables render scores
-  // identically. ScorePill.cell() returns the inner <span>; wrap it in the
-  // numeric <td> this table expects. Fallback keeps the column readable if
-  // snpfold.js somehow hasn't loaded.
+  // Score columns are the same coloured chips as SNPFold, SNPFunction and SNPImpact
+  // (scoreChipHTML, data.js: the shared damage-score scale, with the one-pass PlantCAD2
+  // on its own scale), wrapped in the numeric <td> this table expects. (They used to
+  // call window.ScorePill, which no longer exists, so they fell back to plain numbers.)
   // PlantCAD1 | PlantCAD2 | Evo2 | ESM1 | ESM2 | ESM3 | ESM-C, every column always shown, as
   // PlantCAD is: empty ("—") where a store has no score yet (Evo2 and ESM-C come with the
   // rebuilt stores; Evo2 covers every SNP, ESM-C missense sites)
   const models = (typeof Data.scoreModels === 'function') ? Data.scoreModels(GEO.dataset) : [];
-  const pill = (v) => (window.ScorePill ? ScorePill.cell(v) : (v == null ? '—' : v));
-  const sc = (v) => `<td class="num">${pill(v)}</td>`;
+  const sc = (v, key) => `<td class="num">${scoreChipHTML(v, key)}</td>`;
 
   const thead = `
     <tr>
       <th class="geo-cb"></th>
-      <th data-tt="Variant identifier — protein substitution when coding, else position and alleles.">Variant</th>
-      <th data-tt="Predicted consequence — e.g. missense, synonymous, intron, frameshift.">Consequence</th>
-      <th class="num" data-tt="Affected residue position in the protein, when applicable.">Residue</th>
-      <th class="num" data-tt="Residue-level substitution — wild-type residue, position, mutant residue (e.g. R234L).">Residue Variant</th>
-      ${models.map(m=>`<th class="num ${m.kind==='protein'?'lm-prot':'lm-dna'}" data-tt="${escGeoAttr(m.tip)}">${scoreHeadHTML(m.label)}</th>`).join('')}
+      ${geoSortTh('variants', 'variant', 'Variant', `class="sortable" data-tt="Variant identifier — protein substitution when coding, else position and alleles. Sorts by position."`)}
+      ${geoSortTh('variants', 'consequence', 'Consequence', `class="sortable" data-tt="Predicted consequence — e.g. missense, synonymous, intron, frameshift."`)}
+      ${geoSortTh('variants', 'residue', 'Residue', `class="sortable num" data-tt="Affected residue position in the protein, when applicable."`)}
+      ${geoSortTh('variants', 'resvar', 'Residue Variant', `class="sortable num" data-tt="Residue-level substitution — wild-type residue, position, mutant residue (e.g. R234L)."`)}
+      ${models.map(m=>geoSortTh('variants', m.key, scoreHeadHTML(m.label), `class="sortable num ${m.kind==='protein'?'lm-prot':'lm-dna'}" data-tt="${escGeoAttr(m.tip)}"`)).join('')}
     </tr>`;
   
-  const tbody = rows.slice(lo, hi).map((row, k) => {
-    const idx = lo + k;
+  const order = geoOrder();
+  const tbody = order.slice(lo, hi).map(idx => {
+    const row = rows[idx];
     const active = idx === GEO.snpIndex ? 'active' : '';
     // Construct variant string from pos/ref/alt if not already present
     const variant = row.variant || (row.pos && row.ref && row.alt ? `${row.pos} ${row.ref}>${row.alt}` : '—');
@@ -535,7 +595,7 @@ function geoRenderTable(){
         <td class="effect-cell">${escGeo(consequence)}${impact?` <span class="pill ${impact}">${escGeo(row.impact)}</span>`:''}${row.qc?` ${siteQcPill(row.qc, row.nHet, row.nHom)}`:''}</td>
         <td class="num">${resi != null ? resi : '—'}</td>
         <td class="c-mono">${resiVariant ? escGeo(resiVariant) : '—'}</td>
-        ${models.map(m=>sc(row[m.key])).join('')}
+        ${models.map(m=>sc(row[m.key], m.key)).join('')}
       </tr>`;
   }).join('');
   
@@ -616,9 +676,9 @@ function geoKeyNav(ev){
   if (!tbl) return;
   const n = (GEO.rows || []).length;
   if (!n) return;
-  const next = ev.key === 'ArrowDown'
-    ? Math.min(GEO.snpIndex + 1, n - 1)
-    : Math.max(GEO.snpIndex - 1, 0);
+  // step in display order, which a column sort may have changed
+  const order = geoOrder(), at = geoOrderPos(GEO.snpIndex);
+  const next = order[ev.key === 'ArrowDown' ? Math.min(at + 1, n - 1) : Math.max(at - 1, 0)];
   // Swallow the key even at the ends, otherwise the page scrolls instead and
   // the list appears to jump away from the user.
   ev.preventDefault();
@@ -666,7 +726,7 @@ const GEO_NODATA = '#e4e8ee';
 const GEO_MODES = {
   refalt: {
     label: 'Reference ↔ Alternative (carriers)',
-    legendTitle: 'Carriers among called samples',
+    legendTitle: 'Carriers, % of called samples',
     stops: [
       [0.00, '#0072B2'],   // Okabe-Ito blue        — all reference
       [0.25, '#56B4E9'],   // Okabe-Ito sky blue
@@ -674,12 +734,12 @@ const GEO_MODES = {
       [0.75, '#E69F00'],   // Okabe-Ito orange
       [1.00, '#D55E00'],   // Okabe-Ito vermillion  — all alternative
     ],
-    ends: ['all reference', '50 / 50', 'all carriers'],
+    ends: ['0%', '50%', '100%'],
     value: st => (st && st.altFrac != null) ? st.altFrac : null,
   },
   freq: {
     label: 'Variant frequency',
-    legendTitle: '% carrying variant',
+    legendTitle: 'Carriers, % of all samples',
     stops: [[0, '#f0fdf4'], [1, '#059669']],
     ends: ['0%', '50%', '100%'],
     value: st => (st && st.called > 0) ? st.pct : null,
@@ -689,9 +749,9 @@ const GEO_MODES = {
      heterozygous calls are common. */
   af: {
     label: 'Alternative allele frequency',
-    legendTitle: 'Alt allele frequency (called alleles)',
+    legendTitle: 'Alt alleles, % of called alleles',
     stops: [[0, '#f5f3ff'], [0.5, '#a78bfa'], [1, '#5b21b6']],
-    ends: ['0', '0.5', '1'],
+    ends: ['0%', '50%', '100%'],
     value: st => (st && st.alleleFreq != null) ? st.alleleFreq : null,
   },
 };
@@ -724,6 +784,20 @@ function geoSetColorMode(mode){
   if (!GEO_MODES[mode]) return;
   GEO.colorMode = mode;
   geoRenderMap();
+}
+/* What each colour mode counts, and over what: one mode, or (no key) all three
+   for the mode chooser. The legend's info mark shows the current mode's. */
+function geoModeHelp(key){
+  const u = geoUnits();
+  const help = {
+    refalt: `carriers ÷ called ${u.many} in the region. A carrier has at least one alt allele, so het and homozygous alt count the same. Missing calls are left out.`,
+    freq:   `carriers ÷ all ${u.many} in the dataset from the region, missing calls included, so missing data pulls it down.`,
+    af:     `alt alleles ÷ called alleles, two per call (a het adds 1 of 2). Missing calls are left out. Compare this one with the allele frequency in a VCF.`,
+  };
+  return `<b>${escGeo(GEO_MODES[key].label)}</b>: ${help[key]}`;
+}
+function geoModeHelpHTML(){
+  return `What the map colours encode:<br/>` + Object.keys(GEO_MODES).map(geoModeHelp).join('<br/>');
 }
 function geoModeOptionsHTML(){
   return Object.entries(GEO_MODES).map(([k, m]) =>
@@ -798,7 +872,7 @@ function geoTipHTML(stat){
     const af = (stat.altFrac * 100).toFixed(1);
     body += `<br/>Called: ${stat.called} · ref ${stat.ref} / carrier ${stat.alt} (${af}%)`;
     if (stat.het) body += ` · ${stat.het} het`;
-    if (stat.alleleFreq != null) body += `<br/>Alt allele frequency: ${stat.alleleFreq.toFixed(3)} (${stat.altAlleles}/${stat.calledAlleles} alleles)`;
+    if (stat.alleleFreq != null) body += `<br/>Alt allele frequency: ${(stat.alleleFreq * 100).toFixed(1)}% (${stat.altAlleles}/${stat.calledAlleles} alleles)`;
   } else {
     body += `<br/><span style="opacity:.7">No genotype calls at this site</span>`;
   }
@@ -946,8 +1020,11 @@ function geoRenderLegend(){
   // Continuous bar rather than discrete swatches: the scale is continuous,
   // and for refalt the football-field reading depends on seeing the middle.
   const grad = m.stops.map(s => `${s[1]} ${(s[0]*100).toFixed(0)}%`).join(',');
+  const key = GEO_MODES[GEO.colorMode] ? GEO.colorMode : 'refalt';
   leg.innerHTML = `
-    <div class="geo-leg-title">${escGeo(m.legendTitle)}</div>
+    <div class="geo-leg-title">${escGeo(m.legendTitle)}<span class="geo-leg-info" tabindex="0" role="img"
+      aria-label="About this colour scale" data-tt="About this colour scale"
+      data-tt-html="${escGeoAttr(geoModeHelp(key))}">i</span></div>
     <div class="geo-leg-bar" style="background:linear-gradient(to right,${grad})"></div>
     <div class="geo-leg-labels">
       <span>${escGeo(m.ends[0])}</span>
@@ -1095,8 +1172,11 @@ function geoRenderOverview(){
     return;
   }
 
-  // Carriers first (highest % at the top), then by collection size, then name.
-  list.sort((a, b) => (b.pct - a.pct) || (b.total - a.total) || a.country.localeCompare(b.country));
+  // By the chosen column (default: highest % carrying first), then collection size, then name.
+  const cs = GEO.sort.countries;
+  const cVal = r => cs.key === 'country' ? r.country : cs.key === 'count' ? r.count
+                  : cs.key === 'af' ? r.alleleFreq : r.pct;
+  list.sort((a, b) => geoCmp(cVal(a), cVal(b), cs.dir) || (b.total - a.total) || a.country.localeCompare(b.country));
 
   const totIso = list.reduce((s, r) => s + r.total, 0);
   const totCar = list.reduce((s, r) => s + r.count, 0);
@@ -1108,7 +1188,7 @@ function geoRenderOverview(){
             data-tt="Open the ${escGeoAttr(r.country)} breakdown">${escGeo(r.country)}</button></td>
       <td class="geo-cell-num">${r.count}/${r.total}</td>
       <td class="geo-cell-num">${(r.pct * 100).toFixed(1)}%</td>
-      <td class="geo-cell-num">${r.alleleFreq != null ? r.alleleFreq.toFixed(2) : '—'}</td>
+      <td class="geo-cell-num">${r.alleleFreq != null ? (r.alleleFreq * 100).toFixed(1) + '%' : '—'}</td>
     </tr>`).join('');
 
   det.innerHTML = `
@@ -1131,10 +1211,10 @@ function geoRenderOverview(){
         <table class="geo-region-table geo-ov-table">
           <thead>
             <tr>
-              <th data-tt="Click a country to open its regional breakdown.">Country</th>
-              <th class="geo-cell-num" data-tt="Carriers of the variant over all ${geoUnits().many} of this dataset known from that country.">${geoUnits().Many}</th>
-              <th class="geo-cell-num" data-tt="Carriers as a percentage of the country's ${geoUnits().many}.">%</th>
-              <th class="geo-cell-num" data-tt="Alternative-allele frequency over called alleles.">AF</th>
+              ${geoSortTh('countries', 'country', 'Country', `class="sortable" data-tt="Click a country to open its regional breakdown."`)}
+              ${geoSortTh('countries', 'count', geoUnits().Many, `class="sortable geo-cell-num" data-tt="Carriers of the variant over all ${geoUnits().many} of this dataset known from that country. Sorts by the number of carriers."`)}
+              ${geoSortTh('countries', 'pct', '% carrying', `class="sortable geo-cell-num" data-tt="Carriers as a percentage of the country's ${geoUnits().many}, missing calls included."`)}
+              ${geoSortTh('countries', 'af', '% alt alleles', `class="sortable geo-cell-num" data-tt="Alternative allele frequency: alt alleles as a percentage of called alleles."`)}
             </tr>
           </thead>
           <tbody>${rows}</tbody>
@@ -1153,15 +1233,19 @@ function geoShowDetail(iso3){
   if (!stat) return;
   GEO.selectedCountry = iso3;
   
+  const ss = GEO.sort.states;
+  const sVal = ([name, s]) => ss.key === 'state' ? name : ss.key === 'total' ? s.total
+                  : ss.key === 'pct' ? (s.total > 0 ? s.count / s.total : null)
+                  : ss.key === 'af' ? s.alleleFreq : s.count;
   const stateRows = Object.entries(stat.states)
-    .sort((a, b) => b[1].count - a[1].count)
+    .sort((a, b) => geoCmp(sVal(a), sVal(b), ss.dir) || (b[1].total - a[1].total) || a[0].localeCompare(b[0]))
     .map(([state, s]) => `
       <tr>
         <td>${escGeo(state)}</td>
         <td class="geo-cell-num">${s.count}</td>
         <td class="geo-cell-num">${s.total}</td>
         <td class="geo-cell-num">${(s.total > 0 ? (s.count/s.total*100).toFixed(1) : 0)}%</td>
-        <td class="geo-cell-num">${s.alleleFreq != null ? s.alleleFreq.toFixed(2) : '—'}</td>
+        <td class="geo-cell-num">${s.alleleFreq != null ? (s.alleleFreq * 100).toFixed(1) + '%' : '—'}</td>
       </tr>`).join('');
   
   const isoPills = stat.isolates.length
@@ -1198,7 +1282,7 @@ function geoShowDetail(iso3){
           </div>
           <div class="geo-stat-row">
             <span class="geo-stat-label">Alt allele frequency:</span>
-            <span class="geo-stat-value">${stat.alleleFreq != null ? `${stat.alleleFreq.toFixed(3)} (${stat.altAlleles}/${stat.calledAlleles})` : '—'}</span>
+            <span class="geo-stat-value">${stat.alleleFreq != null ? `${(stat.alleleFreq * 100).toFixed(1)}% (${stat.altAlleles}/${stat.calledAlleles})` : '—'}</span>
           </div>
         </div>
 
@@ -1208,7 +1292,13 @@ function geoShowDetail(iso3){
         <h5 class="geo-subhead">By state / province</h5>
         <table class="geo-region-table">
           <thead>
-            <tr><th>State / province</th><th>Carriers</th><th>Total</th><th>%</th><th>AF</th></tr>
+            <tr>
+              ${geoSortTh('states', 'state', 'State / province', `class="sortable"`)}
+              ${geoSortTh('states', 'count', 'Carriers', `class="sortable geo-cell-num" data-tt="${geoUnits().Many} from the state carrying the variant."`)}
+              ${geoSortTh('states', 'total', 'Total', `class="sortable geo-cell-num" data-tt="All ${geoUnits().many} of this dataset known from the state."`)}
+              ${geoSortTh('states', 'pct', '% carrying', `class="sortable geo-cell-num" data-tt="Carriers as a percentage of the state's ${geoUnits().many}, missing calls included."`)}
+              ${geoSortTh('states', 'af', '% alt alleles', `class="sortable geo-cell-num" data-tt="Alternative allele frequency: alt alleles as a percentage of called alleles."`)}
+            </tr>
           </thead>
           <tbody>${stateRows}</tbody>
         </table>
@@ -1344,6 +1434,10 @@ function injectGeoCSS(){
 
   .geo-legend { position: absolute; bottom: 12px; left: 12px; background: rgba(255,255,255,0.95); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 12px; }
   .geo-leg-title { font-weight: 600; margin-bottom: 6px; color: var(--ink); }
+  .geo-leg-info { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-left: 6px;
+    border: 1px solid var(--faint); border-radius: 50%; color: var(--muted); font: italic 600 10px/1 Georgia, serif;
+    vertical-align: 1px; cursor: help; }
+  .geo-leg-info:hover, .geo-leg-info:focus { border-color: var(--ink); color: var(--ink); outline: none; }
   /* Continuous bar: the scale is continuous, and the reference/alternative
      view is only readable as a football field if the middle is visible. */
   .geo-leg-bar { width: 190px; height: 14px; border: 1px solid #d1d5db; border-radius: 3px; margin-bottom: 4px; }
@@ -1381,6 +1475,17 @@ function injectGeoCSS(){
   .geo-region-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .geo-region-table th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
   .geo-region-table td { padding: 5px 4px; border-bottom: 1px solid var(--line-2); }
+  /* sortable headers: the shared pattern of SNPCurate / SNPImpact (main.css, table.vcf.imp) */
+  .geo-region-table th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+  .geo-region-table th.sortable:hover { color: var(--ink); }
+  .geo-region-table th .arr { opacity: .5; font-size: 9px; }
+  .geo-region-table th.on .arr, .geo-region-table th[aria-sort="ascending"] .arr,
+  .geo-region-table th[aria-sort="descending"] .arr { opacity: 1; color: var(--blue-600); }
+  table.vcf.geo-vcf thead th.sortable { cursor: pointer; user-select: none; }
+  table.vcf.geo-vcf thead th.sortable:hover { background: var(--navy-700); }
+  table.vcf.geo-vcf thead th .arr { opacity: .6; font-size: 10px; }
+  table.vcf.geo-vcf thead th[aria-sort="ascending"] .arr,
+  table.vcf.geo-vcf thead th[aria-sort="descending"] .arr { opacity: 1; color: #9fc0ff; }
   .geo-cell-num { text-align: right; font-family: var(--mono); font-size: 11px; }
   
   /* SNP table: reuses SNPVersity's global .tbl-wrap / table.vcf theme (navy
