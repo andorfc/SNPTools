@@ -17,10 +17,10 @@ All builders are Python 3.8+ standard library unless noted. Outputs mirror `SNPT
 | `build_score_cal.py` (h5py, numpy) | `data/qc/zmgrin2026.scorecal.json`, `js/zmgrin.scorecal.js`: the composite AI score's reference distributions, percentiles and priority tiers (`make score-cal`) | the stores (read-only) |
 
 The files committed in this branch were built for release v1.4 (933 samples = 926 imputed
-+ 7 companion direct-call lines; v1.4 adds NAM founder CML103, `ZmG_CML103`, PI 690319). The
-catalogue and trait side-file were rebuilt with `build_maize_trait_catalog.py`; numeric GRIN
++ 7 companion direct-call lines; v1.4 adds NAM founder CML103, `ZmG_CML103`, PI 690319). Numeric GRIN
 descriptors are no longer binned into tertiles (Accession Explorer filters and shows their per-accession
-means). The CML103 trait values come from the v1.4 genotype-phenotype linkage table (see its `source` field). The region
+means). The committed catalogue and trait side-file have not been regenerated since the builder began keeping
+code labels whole, so they still carry the old 32-character labels (see the next section). The CML103 trait values come from the v1.4 genotype-phenotype linkage table (see its `source` field). The region
 record for CML103 was taken from `build_maize_snpgeo_data.py` and added to the v1.3 file (the
 builder in this tree also resolves ISO3 for 27 class-C lines and writes "United States of America";
 regenerating the whole file would change those 776 records, which is left as a follow-up). Run order and pinned sources are in
@@ -28,6 +28,29 @@ regenerating the whole file would change those 776 records, which is left as a f
 (`validate_maize_port.py`, `smoke_test_snptools.js`) ran the unmodified fusarium modules
 with proposed patches; they are superseded by `localdev/harness/` now that the changes are
 applied. `validate_maize_port.py` is kept for its structural checks of the catalogue shape.
+
+## build_maize_trait_catalog.py (GRIN traits and passport for Accession Explorer)
+
+`make catalog T5=... T4B=... T4C=... CROSSWALK=...`. None of the four inputs is in the repo. T4b holds the
+per-accession trait summary; T4c is the trait dictionary, and its `code_definitions` column
+(`1=WHITE; 2=RED; ...`) is the only source of the coded traits' labels. `parse_codes` splits it,
+fixes GRIN typos (`GRIN_LABEL_FIXES`) and keeps each label's **full text**. A numbered score scale
+whose labels are long or repeat becomes `"<score> · <label>"` (`number_scores`). Accession Explorer
+shortens long labels on screen and shows the full text on hover; both output files keep the full
+text. The builder rewrites `js/zmgrin.catalog.js` and `data/traits/zmgrin2026.traits.json`
+whole, so afterwards run `make published-traits`, then `make trait-groups`.
+
+**Pending rebuild.** The committed files were built when the builder cut every label at 32 characters
+and added "…". The builder no longer does that (commit 9e54951), but the files have not been rebuilt
+since, because T4c was not to hand. Eighteen coded traits still show cut labels: ten disease scores
+(Anthracnose Stalk Rot, Common Rust, Common Rust Race RP1-D, Common Smut, Diplodia Stalk Rot, Eyespot,
+Maize Dwarf Mosaic Virus, Northern Leaf Blight, Northern Leaf Blight Race O, Stewart's Wilt), five insect
+scores (Black Cutworm, the three Rootworm scores, Spider Mite), and Root Lodging, Stalk Lodging and Tassel
+Type. To fix them, run `make catalog`, then `published-traits`, then `trait-groups` on a machine that has
+the T4c export. Check that no code label in either output ends in "…", then commit both files.
+For many of these traits, GRIN gives the middle scores the scale's definition instead of a description
+(Common Rust 2–8 all begin "(0 = no symptoms, 9 = severe di…" in the cut labels). The rebuild shows
+that text in full but does not replace it with a description.
 
 ## build_published_traits.py (published traits for Accession Explorer)
 
