@@ -895,15 +895,17 @@ def t_similarity(args, site):
     if focal and focal['id'] not in ids: ids = [focal['id']] + ids
     if focal is None and len(ids) < 2: raise QueryError('Give a focal line, or at least two lines to compare in the region.')
     if focal is None and len(ids) > CAPS['max_lines']: raise QueryError(f'At most {CAPS["max_lines"]} lines for an all-pairs region comparison.', 'too_large')
-    M = np.stack([st.f[s][a:b] if s in st.f else np.full(b - a, 3, dtype=np.int8) for s in ids]).astype(np.int16)
-    called = M <= 2
+    qc = arg_enum(args, 'qc', ['usable', 'all'], 'usable')
+    keep = usable_mask(st, a, b) if qc == 'usable' else np.ones(b - a, dtype=bool)
+    if not keep.any(): raise QueryError(f'No usable sites in {r["label"]}; ask qc=all to use every site.', 'not_found')
+    D, C, used, _ = region_distance(st, ids, a, b, keep)     # the tree's distances: similarity = 1 - distance
     def sim(i, j):
-        m = called[i] & called[j]
-        n = int(m.sum())
-        return (round(1.0 - float(np.abs(M[i][m] - M[j][m]).mean()) / 2.0, 6) if n else None), n
+        n = int(C[i, j])
+        return (round(1.0 - float(D[i, j]), 6) if n else None), n
     out = {'mode': 'region', 'dataset': ds, 'region': {k: r[k] for k in ('chrom', 'start', 'end', 'label', 'gene', 'flank') if k in r},
-           'sites_in_region': b - a, 'unresolved_lines': unresolved or None,
-           'definition': 'identity-by-state in the region: 1 - mean |g1 - g2| / 2 over sites called in both lines (g: 0 ref, 1 het, 2 alt)',
+           'qc': qc, 'sites_in_region': b - a, 'sites_used': used, 'unresolved_lines': unresolved or None,
+           'definition': 'identity-by-state in the region: 1 - mean |g1 - g2| / 2 over sites called in both lines (g: 0 ref, 1 het, 2 alt); '
+                         'usable sites (PASS, HET_ELEVATED) unless qc=all, as SNPCompare\'s region scope does',
            'links': links_for(site, snpcompare=route('snpcompare'), snpversity=region_route(r, ds))}
     if focal:
         k = ids.index(focal['id'])
@@ -994,6 +996,12 @@ def tree_newick(root):
         return '(' + ','.join(rec(c) for c in nd['children']) + ')' + (':' + _fixed5(nd['length']) if nd['length'] else '')
     sys.setrecursionlimit(max(sys.getrecursionlimit(), 4 * root['size'] + 100))   # a caterpillar tree is size deep
     return rec(root) + ';'
+
+
+def usable_mask(st, a, b):
+    """Sites a..b whose site QC is usable (PASS, HET_ELEVATED), the default of SNPTree and SNPCompare's region scope."""
+    het, hom, _ = st.qc_arrays(a, b)
+    return np.array([site_qc(int(h), int(o)) in QC_SETS['usable'] for h, o in zip(het, hom)], dtype=bool)
 
 
 def region_distance(st, ids, a, b, keep_mask, chunk=8192):
@@ -1164,11 +1172,7 @@ def t_tree(args, site):
         if ids is None: ids = list(st.samples)
         if len(ids) < 2: raise QueryError('Give at least two lines that resolve.' + (f' Unresolved: {", ".join(unresolved)}.' if unresolved else ''),
                                           'not_found' if unresolved else 'invalid_params')
-        if qc == 'usable':
-            het, hom, _ = st.qc_arrays(a, b)
-            keep = np.array([site_qc(int(h), int(o)) in QC_SETS['usable'] for h, o in zip(het, hom)], dtype=bool)
-        else:
-            keep = np.ones(b - a, dtype=bool)
+        keep = usable_mask(st, a, b) if qc == 'usable' else np.ones(b - a, dtype=bool)
         if not keep.any(): raise QueryError(f'No usable sites in {r["label"]}; ask qc=all to use every site.', 'not_found')
         D, C, used, informative = region_distance(st, ids, a, b, keep)
         iu = np.triu_indices(len(ids), 1)

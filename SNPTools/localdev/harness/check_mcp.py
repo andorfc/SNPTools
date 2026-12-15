@@ -324,6 +324,12 @@ try:
         st, res, sc2 = S.call('snpmaize_tree', {'region': 'chr10:3000001-3100000', 'lines': four, 'method': 'nj', 'qc': 'all', 'matrix': False})
         check(sc2.get('ok') and not sc2['rooted'] and sc2['sites_used'] == sc2['sites_in_region'] > sc['sites_used'] and 'matrix' not in sc2,
               f"tree NJ on all sites, no matrix: {sc2.get('sites_used')} sites, unrooted")
+        st, res, sim = S.call('snpmaize_similarity', {'region': 'chr10:3000001-3100000', 'lines': four})
+        st, res, simall = S.call('snpmaize_similarity', {'region': 'chr10:3000001-3100000', 'lines': four, 'qc': 'all'})
+        ix = {i: k for k, i in enumerate(ids)}
+        check(sim.get('ok') and sim['qc'] == 'usable' and sim['sites_used'] == sc['sites_used'] and simall['qc'] == 'all' and simall['sites_used'] == simall['sites_in_region']
+              and all(abs(p['ibs_similarity'] - (1 - D[ix[p['a']]][ix[p['b']]])) < 1e-6 for p in sim['pairs']),
+              f"region similarity uses usable sites by default ({sim.get('sites_used')} of {sim.get('sites_in_region')}), = 1 - the tree's distances; qc=all uses every site")
         st, res, sc = S.call('snpmaize_tree', {'region': 'chr10:3000001-3100000', 'lines': ['B73', 'nosuchline']})
         check(res.get('isError') and sc['error']['code'] == 'not_found' and 'nosuchline' in sc['error']['message'], 'tree with one resolvable line: not_found, names the unresolved')
         st, res, sc = S.call('snpmaize_tree', {'region': 'chr10:3000001-4000000'})
