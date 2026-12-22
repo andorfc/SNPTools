@@ -1,1 +1,6 @@
-
+# Large per-gene data copied from Ceres; never committed
+structures/
+B73_iupred2a_data_*/
+sites/
+results.sites.tsv
+*.tar.gz
