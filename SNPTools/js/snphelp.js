@@ -647,6 +647,7 @@ const SNPHelp = (function () {
            query and flows between tools without re-running it — this page explains each tool, the datasets behind
            them, and the vocabulary you\u2019ll meet along the way.</p>
         <div class="hp-jump">
+          <a href="#hp-start">Start here</a>
           <a href="#hp-new">What’s new</a>
           <a href="#hp-flow">How it works</a>
           <a href="#hp-tools">The tools</a>
@@ -655,6 +656,21 @@ const SNPHelp = (function () {
           <a href="#hp-gloss">Scores &amp; annotations</a>
           <a href="#hp-faq">FAQ</a>
         </div>
+      </section>
+
+      <section id="hp-start" class="hp-sec hp-start">
+        <div class="hp-start-tag">Start here</div>
+        <h2>Walkthrough: from GRIN kernel color to <i>y1</i></h2>
+        <p class="hp-lead">A six-slide, step-by-step example that follows one question through the toolbox. Find the lines
+          with white or yellow kernels in Accession Explorer, query <i>y1</i> (Zm00001eb271860) in SNPVersity, then follow the
+          curated T344N variant through GWAS Explorer, SNPCurate, SNPGeo, SNPFold, SNPImpact, SNPFunction, SNPTree and SNPCompare.</p>
+        <div class="hp-foot-btns">
+          <a class="hp-open" href="docs/SNPToolBox_walkthrough_y1.pdf" target="_blank" rel="noopener">Open the walkthrough (PDF) ${ico('caret')}</a>
+          <button class="hp-open ghost" onclick="go('snpaccession')">Try it in Accession Explorer ${ico('caret')}</button>
+        </div>
+        <p class="hp-fine">This follows “Use case 1: From GRIN kernel color to <i>y1</i>” in Tibbs-Cortes LE, Haley OC, Grover CE,
+          Portwood JL III, Cannon EK, Harding SF, Kim H-S, Hufford MB, Woodhouse MR, Andorf CM. <b>SNPToolBox: an integrated platform
+          for population-scale variant visualization and AI-guided allele mining in maize.</b> bioRxiv (preprint, forthcoming).</p>
       </section>
 
       <section id="hp-new" class="hp-sec">
@@ -758,6 +774,10 @@ const SNPHelp = (function () {
       .hp-jump a:hover{border-color:var(--blue-600,#2563eb);color:var(--blue-600,#2563eb)}
 
       .hp-sec{margin:0 0 42px;scroll-margin-top:16px}
+      .hp-start{border:1px solid #e7d6a8;border-radius:14px;background:linear-gradient(180deg,#fdf8ec,#fff);padding:20px 22px}
+      .hp-start h2{font-family:var(--disp,'Space Grotesk',sans-serif);font-size:23px;letter-spacing:-.01em;margin:0 0 10px;color:var(--ink,#141922)}
+      .hp-start .hp-foot-btns{margin-bottom:4px}
+      .hp-start-tag{display:inline-block;font-family:var(--mono,'IBM Plex Mono',monospace);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#a07a1f;border:1px solid #e7d6a8;background:#fff;border-radius:6px;padding:3px 8px;margin-bottom:10px}
       .hp-h{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
       .hp-h h2{font-family:var(--disp,'Space Grotesk',sans-serif);font-size:23px;letter-spacing:-.01em;margin:0;color:var(--ink,#141922)}
       .hp-n{font-family:var(--mono,'IBM Plex Mono',monospace);font-size:12px;font-weight:600;color:#c8a24a;border:1px solid #e7d6a8;background:#fdf8ec;border-radius:6px;padding:3px 7px}
